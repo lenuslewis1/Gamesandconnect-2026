@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, CreditCard, CalendarCheck, UserPlus, Settings, LogOut, CalendarDays, Image as ImageIcon, Trophy, MessageSquare, FileText, Mail, Building2, Menu, X } from "lucide-react";
+import { LayoutDashboard, Users, CreditCard, CalendarCheck, ClipboardList, UserPlus, Settings, LogOut, CalendarDays, Image as ImageIcon, Trophy, MessageSquare, FileText, Mail, Building2, Menu, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
@@ -13,6 +13,7 @@ const groups = [
     ]},
     { title: "People & bookings", items: [
         { title: "Event Registrations", href: "/admin/registrations", icon: CalendarCheck },
+        { title: "Key&Roots Registrations", href: "/admin/key-roots", icon: ClipboardList },
         { title: "Team Registrations", href: "/admin/teams", icon: UserPlus },
         { title: "Payments", href: "/admin/payments", icon: CreditCard },
         { title: "Users", href: "/admin/users", icon: Users },

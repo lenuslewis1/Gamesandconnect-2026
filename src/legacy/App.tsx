@@ -36,6 +36,7 @@ const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
 const AdminArticles = lazy(() => import("./pages/admin/Articles"));
 const TeamRegistrations = lazy(() => import("./pages/admin/TeamRegistrations"));
 const EventRegistrations = lazy(() => import("./pages/admin/EventRegistrations"));
+const KeyRootsRegistrations = lazy(() => import("./pages/admin/KeyRootsRegistrations"));
 const Payments = lazy(() => import("./pages/admin/Payments"));
 const Users = lazy(() => import("./pages/admin/Users"));
 const AdminEvents = lazy(() => import("./pages/admin/Events"));
@@ -123,6 +124,7 @@ const App = () => (
                   <Route path="/admin/contact-messages" element={<ContactMessages />} />
                   <Route path="/admin/teams" element={<TeamRegistrations />} />
                   <Route path="/admin/registrations" element={<EventRegistrations />} />
+                  <Route path="/admin/key-roots" element={<KeyRootsRegistrations />} />
                   <Route path="/admin/payments" element={<Payments />} />
                   <Route path="/admin/users" element={<Users />} />
                   <Route path="/admin/events" element={<AdminEvents />} />
