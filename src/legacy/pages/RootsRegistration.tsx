@@ -11,7 +11,7 @@ const formName = 'roots-connect-2026';
 const formEndpoint = '/roots-form.html';
 const nonBlank = String.raw`.*\S.*`;
 const organisations = ['Roots Hospitality International', 'Key Architects', 'Other / Invited Guest'];
-const genders = ['Woman', 'Man', 'Non-binary', 'Another identity', 'Prefer not to say'];
+const sexOptions = ['Male', 'Female'];
 const games = [
   'Giant Jenga',
   'Limbo',
@@ -132,10 +132,10 @@ export default function RootsRegistration() {
                     <Input id="roots-department" name="department" maxLength={150} pattern={nonBlank} required />
                   </div>
                   <fieldset className="gc-roots-question">
-                    <legend>Gender <span>(optional)</span></legend>
+                    <legend>Sex <span>(optional)</span></legend>
                     <div className="gc-roots-choices">
-                      {genders.map(gender => (
-                        <label key={gender}><input type="radio" name="gender" value={gender} /> {gender}</label>
+                      {sexOptions.map(option => (
+                        <label key={option}><input type="radio" name="gender" value={option} /> {option}</label>
                       ))}
                     </div>
                   </fieldset>
@@ -162,7 +162,6 @@ export default function RootsRegistration() {
                     </div>
                   </fieldset>
                   <RegistrationSelect name="activity-type" label="What type of activities are you most comfortable with?" options={activityTypes} />
-                  <RegistrationSelect name="captain-interest" label="Would you be interested in becoming a team captain?" options={['Yes', 'No', "I'm open to it"]} />
                   <div>
                     <label htmlFor="roots-accessibility">Is there anything we should consider to make your participation comfortable and accessible? <span>(optional)</span></label>
                     <textarea id="roots-accessibility" name="accessibility" rows={3} maxLength={1000} />
