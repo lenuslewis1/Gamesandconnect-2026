@@ -41,7 +41,12 @@ export default function RootsRegistration() {
         canonical="/roots"
         noindex
       />
-      <PageHeader title={title} subtitle={eventDetails} className="gc-roots-hero" />
+      <PageHeader
+        title={title}
+        subtitle={eventDetails}
+        className="gc-roots-hero"
+        photo={{ src: '/assets/games-connect/roots-cover.webp', alt: 'A Games & Connect participant playing a red cup challenge' }}
+      />
       <section className="gc-roots-registration" aria-label="Roots Connect registration">
         <p>
           Register to confirm your attendance and help us organise the teams for games night. We’ll use your organisation and department to create <strong>10 balanced teams</strong> that bring colleagues from Roots Hospitality International and Key Architects together across departments.
