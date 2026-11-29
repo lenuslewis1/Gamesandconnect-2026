@@ -83,8 +83,8 @@ const App = () => (
               <Route path="/events/:id" element={<EventDetail />} />
               <Route path="/events/:id/book" element={<EventDetail bookingRedirect />} />
               <Route path="/contact" element={<Contact />} />
-              <Route path="/Key&Roots" element={<RootsRegistration />} />
-              <Route path="/roots" element={<LegacyRedirect to="/Key&Roots" />} />
+              <Route path="/key&roots" element={<RootsRegistration />} />
+              <Route path="/roots" element={<LegacyRedirect to="/key&roots" />} />
               <Route path="/corporate-team-bonding" element={<LegacyRedirect to="/hire-us/corporate" />} />
               <Route path="/hire-us" element={<HireUs />} />
               <Route path="/hire-us/corporate" element={<CorporateTeamBonding />} />

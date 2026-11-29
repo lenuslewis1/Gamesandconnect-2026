@@ -86,7 +86,7 @@ export default function RootsRegistration() {
       <SEOHead
         title={title}
         description={`Confirm your attendance for ${title}. ${eventDetails}.`}
-        canonical="/Key&Roots"
+        canonical="/key&roots"
         noindex
       />
       <PageHeader
