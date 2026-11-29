@@ -10,7 +10,7 @@ const eventDetails = 'Wednesday, 9 December 2026 · The Conclave, Osu';
 const formName = 'roots-connect-2026';
 const formEndpoint = '/roots-form.html';
 const nonBlank = String.raw`.*\S.*`;
-const organisations = ['Roots Hospitality International', 'Key Architects', 'Other / Invited Guest'];
+const organisations = ['Key Architectural', 'Roots Hospitality International', 'Other / Invited Guest'];
 const sexOptions = ['Male', 'Female'];
 const games = [
   'Giant Jenga',
@@ -97,7 +97,7 @@ export default function RootsRegistration() {
       />
       <section className="gc-roots-registration" aria-label="Roots Connect registration">
         <p>
-          Register to confirm your attendance and help us organise the teams for games night. We’ll use your organisation and department to create <strong>10 balanced teams</strong> that bring colleagues from Roots Hospitality International and Key Architects together across departments.
+          Register to confirm your attendance and help us organise the teams for games night. We’ll use your organisation and department to create <strong>10 balanced teams</strong> that bring colleagues from Key Architectural and Roots Hospitality International together across departments.
         </p>
         <p>
           Games &amp; Connect will assign teams ahead of the event. Please select your organisation and enter your department when registering, and submit one registration per person.
@@ -111,7 +111,7 @@ export default function RootsRegistration() {
         </div>
         {status !== 'saved' && (
           <>
-            <p>Join us for an exciting evening of team challenges, friendly competition, entertainment and celebration with Roots Hospitality International and Key Architects.</p>
+            <p>Join us for an exciting evening of team challenges, friendly competition, entertainment and celebration with Key Architectural and Roots Hospitality International.</p>
             <p>Complete this registration form to help us organise teams and prepare an enjoyable experience for everyone.</p>
             <p className="gc-roots-form-event"><time dateTime="2026-12-09">Wednesday, 9 December 2026</time> · The Conclave, Osu<br />Organised by Games &amp; Connect</p>
             <form name={formName} method="post" action={formEndpoint} onSubmit={submitRegistration}>
