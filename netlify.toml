@@ -8,6 +8,11 @@
   SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY,VITE_ADMIN_EMAIL"
 
 [[redirects]]
+  from = "/roots"
+  to = "/Key&Roots/"
+  status = 301
+
+[[redirects]]
   from = "/*"
   to = "/app.html"
   status = 200

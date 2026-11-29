@@ -60,9 +60,9 @@ const BlogArticle = lazy(() => import("./pages/BlogArticle"));
 
 const queryClient = new QueryClient();
 
-function LegacyCorporateRedirect() {
+function LegacyRedirect({ to }: { to: string }) {
   const { search, hash } = useLocation();
-  return <Navigate to={`/hire-us/corporate${search}${hash}`} replace />;
+  return <Navigate to={`${to}${search}${hash}`} replace />;
 }
 
 const App = () => (
@@ -83,8 +83,9 @@ const App = () => (
               <Route path="/events/:id" element={<EventDetail />} />
               <Route path="/events/:id/book" element={<EventDetail bookingRedirect />} />
               <Route path="/contact" element={<Contact />} />
-              <Route path="/roots" element={<RootsRegistration />} />
-              <Route path="/corporate-team-bonding" element={<LegacyCorporateRedirect />} />
+              <Route path="/Key&Roots" element={<RootsRegistration />} />
+              <Route path="/roots" element={<LegacyRedirect to="/Key&Roots" />} />
+              <Route path="/corporate-team-bonding" element={<LegacyRedirect to="/hire-us/corporate" />} />
               <Route path="/hire-us" element={<HireUs />} />
               <Route path="/hire-us/corporate" element={<CorporateTeamBonding />} />
               <Route path="/hire-us/packages" element={<Packages />} />
