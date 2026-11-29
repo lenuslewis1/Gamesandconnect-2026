@@ -3,12 +3,11 @@ import Layout from '@/components/layout/Layout';
 import PageHeader from '@/components/layout/PageHeader';
 import SEOHead from '@/components/seo/SEOHead';
 import { Input } from '@/components/ui/input';
+import { supabase } from '@/lib/supabase';
 
 const title = 'Roots Connect & Celebrate 2026';
 const eventDetails = 'Wednesday, 9 December 2026 · The Conclave, Osu';
 
-const formName = 'roots-connect-2026';
-const formEndpoint = '/roots-form.html';
 const nonBlank = String.raw`.*\S.*`;
 const organisations = ['Key Architectural', 'Roots Hospitality International', 'Other / Invited Guest'];
 const sexOptions = ['Male', 'Female'];
@@ -54,6 +53,8 @@ function RegistrationSelect({ name, label, options, required = false }: Registra
 export default function RootsRegistration() {
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const confirmation = useRef<HTMLDivElement>(null);
+  const inFlight = useRef(false);
+  const submission = useRef<{ id: string; payload: string } | null>(null);
 
   useEffect(() => {
     if (status === 'saved') confirmation.current?.focus();
@@ -61,23 +62,42 @@ export default function RootsRegistration() {
 
   async function submitRegistration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (status === 'saving' || status === 'saved') return;
+    if (inFlight.current || status === 'saved') return;
 
     const data = new FormData(event.currentTarget);
-    const body = new URLSearchParams();
-    for (const [name, value] of data) {
-      body.set(name, String(value).trim());
-    }
-    // Store every selected game in a single CSV column in Netlify Forms.
-    body.set('game-preferences', data.getAll('game-preferences').join(', '));
+    const field = (name: string) => String(data.get(name) ?? '').trim() || null;
+    const registration = {
+      full_name: field('full-name'),
+      organisation: field('organisation'),
+      department: field('department'),
+      sex: field('gender'),
+      phone: field('phone'),
+      email: field('email'),
+      game_preferences: data.getAll('game-preferences').map(String),
+      activity_type: field('activity-type'),
+      accessibility: field('accessibility'),
+      attendance: field('attendance'),
+      attendee_type: field('attendee-type'),
+      games_availability: field('games-availability'),
+      mixed_team: field('mixed-team'),
+      acknowledged: data.get('acknowledgement') === 'Acknowledged',
+    };
+    const payload = JSON.stringify(registration);
+    if (submission.current?.payload !== payload) submission.current = { id: crypto.randomUUID(), payload };
 
+    inFlight.current = true;
     setStatus('saving');
     try {
-      const response = await fetch(formEndpoint, { method: 'POST', body });
-      if (!response.ok) throw new Error('Registration request failed.');
+      const { error } = await supabase.from('key_roots_registrations')
+        .insert({ id: submission.current.id, ...registration })
+        .abortSignal(AbortSignal.timeout(20_000));
+      // A retry after a lost response may find this same registration already saved.
+      if (error && error.code !== '23505') throw error;
       setStatus('saved');
     } catch {
       setStatus('error');
+    } finally {
+      inFlight.current = false;
     }
   }
 
@@ -114,11 +134,7 @@ export default function RootsRegistration() {
             <p>Join us for an exciting evening of team challenges, friendly competition, entertainment and celebration with Key Architectural and Roots Hospitality International.</p>
             <p>Complete this registration form to help us organise teams and prepare an enjoyable experience for everyone.</p>
             <p className="gc-roots-form-event"><time dateTime="2026-12-09">Wednesday, 9 December 2026</time> · The Conclave, Osu<br />Organised by Games &amp; Connect</p>
-            <form name={formName} method="post" action={formEndpoint} onSubmit={submitRegistration}>
-              <input type="hidden" name="form-name" value={formName} />
-              <div hidden>
-                <label>Leave this field empty <input name="bot-field" autoComplete="off" /></label>
-              </div>
+            <form method="post" onSubmit={submitRegistration}>
               <fieldset disabled={status === 'saving'} aria-label="Participant registration" className="gc-roots-form-fields">
                 <fieldset className="gc-roots-form-section">
                   <legend>Personal information</legend>
