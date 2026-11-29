@@ -90,6 +90,10 @@
   padding-block: clamp(42px, 7vw, 96px);
 }
 .gc-roots-hero .gc-page-photo { object-position: 54% 44%; }
+.gc-inner-page .gc-roots-hero .gc-page-shade {
+  background: linear-gradient(180deg, rgb(15 61 46 / 22%), rgb(11 27 20 / 54%) 53%, rgb(11 27 20 / 32%));
+}
+.gc-roots-hero .gc-page-copy { text-shadow: 0 2px 5px rgb(11 27 20 / 85%); }
 .gc-inner-page main > .gc-roots-hero:first-of-type h1 {
   max-width: 15ch;
   font-size: clamp(42px, 7.5vw, 86px);
@@ -99,21 +103,12 @@
     min-height: clamp(450px, 46vw, 660px);
   }
   .gc-roots-hero .gc-page-photo { object-position: center 35%; }
-  .gc-inner-page .gc-roots-hero .gc-page-shade {
-    background: linear-gradient(90deg, rgb(11 27 20 / 95%), rgb(11 27 20 / 84%) 33%, transparent 66%);
-  }
-  .gc-inner-page .gc-roots-hero .gc-page-copy { text-align: left; }
-  .gc-inner-page .gc-roots-hero .gc-page-copy :is(h1, p) { margin-inline: 0; }
   .gc-inner-page main > .gc-roots-hero:first-of-type h1 { font-size: clamp(42px, 6.2vw, 86px); }
 }
 @media (max-width: 900px) {
   .gc-inner-page main > .gc-page-hero.gc-roots-hero:first-of-type {
     min-height: clamp(390px, 84vw, 480px);
-    align-items: flex-end;
     padding-block: 24px;
-  }
-  .gc-inner-page .gc-roots-hero .gc-page-shade {
-    background: linear-gradient(0deg, rgb(11 27 20 / 96%), rgb(11 27 20 / 74%) 30%, transparent 70%);
   }
   .gc-roots-hero .gc-page-copy > p { margin-top: 12px; }
 }
