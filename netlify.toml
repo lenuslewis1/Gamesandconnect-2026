@@ -33,3 +33,8 @@
   for = "/auth"
   [headers.values]
     X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/event-control*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

@@ -107,15 +107,16 @@ function RegistrationRow({ row }: { row: Registration }) {
   </details>;
 }
 
-export default function KeyRootsRegistrations() {
+export default function KeyRootsRegistrations({ live = false }: { live?: boolean }) {
   const { user } = useAuth();
   const [search, setSearch] = useState('');
-  const { data, isPending, isError, isFetching, refetch } = useQuery({
+  const { data, dataUpdatedAt, isPending, isError, isFetching, refetch } = useQuery({
     queryKey: ['admin', 'key-roots-registrations', user?.id],
     queryFn: ({ signal }) => fetchRegistrations(signal),
     enabled: Boolean(user),
     gcTime: 0,
     retry: false,
+    refetchInterval: live ? 15_000 : false,
   });
 
   const term = search.trim().toLowerCase();
@@ -125,8 +126,10 @@ export default function KeyRootsRegistrations() {
   return <section className="mx-auto max-w-[1400px] text-[#10291d]">
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Key&Roots registrations</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{live ? 'Live Roots registrations' : 'Key&Roots registrations'}</h1>
         <p className="mt-2 text-sm text-[#597064]">Wednesday, 9 December 2026 · The Conclave, Osu</p>
+        {live && <p className="mt-2 text-sm text-[#597064]">Read-only roster · Refreshes every 15 seconds while open
+          {dataUpdatedAt > 0 && ' · Last updated ' + ghanaDate.format(dataUpdatedAt) + ' (Ghana time)'}</p>}
       </div>
       <Button variant="outline" onClick={() => void refetch()} disabled={isFetching}>
         <RefreshCw aria-hidden="true" className={`mr-2 h-4 w-4 ${isFetching ? 'motion-safe:animate-spin' : ''}`} /> Refresh

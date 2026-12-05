@@ -1,0 +1,129 @@
+import { ArrowDown, ArrowUp, CirclePlay, Clock3 } from 'lucide-react';
+import { useNow } from './api';
+import { displayPath, duration, isLead, programme, remaining, statusLabels, time, timeInput, type Activity, type Save, type Snapshot } from './model';
+import { Empty, Field, Form, NoteField, Panel, TextField } from './ui';
+
+export function Programme({ data, save }: { data: Snapshot; save: Save }) {
+  const lead = isLead(data.role);
+  const technical = data.role === 'technical';
+  const { active, next } = programme(data.activities);
+  const [first, ...rest] = data.activities;
+  return <>
+    <LiveControl data={data} />
+    <Panel title="Run of show" actions={lead && <button className="ecc-primary" disabled={!!active || !next} onClick={() => void save('activity', { command: 'next' })}><CirclePlay size={17} /> Start next</button>}>
+      <p className="ecc-muted">All scheduled times use {data.event.time_zone}.</p>
+      {first ? <ol className="ecc-schedule">{[first, ...rest].map(activity => {
+        const scheduled = activity.scheduled_start === activity.scheduled_end
+          ? time(activity.scheduled_start, data.event.time_zone)
+          : time(activity.scheduled_start, data.event.time_zone) + ' – ' + time(activity.scheduled_end, data.event.time_zone);
+        const awaiting = ['upcoming', 'preparing', 'ready'].includes(activity.status);
+        const running = activity.status === 'in_progress' || activity.status === 'paused';
+        const action = (command: string) => void save('activity', { id: activity.id, command });
+        const name = data.staff.find(member => member.user_id === activity.facilitator)?.name;
+        return <li key={activity.id} data-active={running}><details>
+          <summary><time>{scheduled}</time><strong>{activity.title}</strong>
+            <span className={'ecc-pill' + (running ? ' ecc-pill-green' : '')}>{statusLabels[activity.status]}</span></summary>
+          <div className="ecc-inset">
+            <dl className="ecc-definition">
+              <div><dt>Actual start</dt><dd>{activity.started_at ? time(activity.started_at,data.event.time_zone) : 'Pending'}</dd></div>
+              <div><dt>Actual end</dt><dd>{activity.ended_at ? time(activity.ended_at,data.event.time_zone) : 'Pending'}</dd></div>
+              <div><dt>Scheduled duration</dt><dd>{Math.round((Date.parse(activity.scheduled_end) - Date.parse(activity.scheduled_start)) / 60000)} min</dd></div>
+              <div><dt>Facilitator</dt><dd>{name ?? 'Unassigned'}</dd></div>
+              <div><dt>Equipment</dt><dd>{activity.equipment || 'Unspecified'}</dd></div>
+              <div><dt>Instructions</dt><dd>{activity.instructions || 'Unspecified'}</dd></div>
+              {activity.notes && <div><dt>Internal notes</dt><dd>{activity.notes}</dd></div>}
+            </dl>
+            <div className="ecc-actions">
+              {lead && awaiting && <>
+                <button className="ecc-primary" disabled={!!active} onClick={() => action('start')}>Start</button>
+                <button disabled={activity.status === 'preparing'} onClick={() => action('preparing')}>Mark preparing</button>
+                <button disabled={activity.status === 'ready'} onClick={() => action('ready')}>Mark ready</button>
+                <button onClick={() => action('up')} aria-label={'Move ' + activity.title + ' up'}><ArrowUp size={16} /></button>
+                <button onClick={() => action('down')} aria-label={'Move ' + activity.title + ' down'}><ArrowDown size={16} /></button>
+              </>}
+              {(lead || technical) && running && <button onClick={() => action(activity.status === 'paused' ? 'resume' : 'pause')}>{activity.status === 'paused' ? 'Resume' : 'Pause'}</button>}
+              {lead && running && <button className="ecc-primary" onClick={() => action('complete')}>Complete</button>}
+              {lead && (running || awaiting) && <button onClick={() => { if (window.confirm('Skip ' + activity.title + '?')) action('skip'); }}>Skip</button>}
+              {(lead || technical) && <button onClick={() => void save('display', { id: activity.id, command: 'activity' })}>Publish to display</button>}
+            </div>
+            {(lead || technical) && running && <details><summary>Extend timer</summary>
+              <Form label="Extend" onSave={values => save('activity', { ...values, id: activity.id, command: 'extend' })}>
+                <Field label="Additional minutes"><input name="minutes" type="number" min={1} max={60} required defaultValue={5} /></Field>
+              </Form></details>}
+            {lead && <details><summary>Edit activity</summary><ActivityForm activity={activity} data={data} save={save} /></details>}
+          </div>
+        </details></li>;
+      })}</ol> : <Empty>Add the first programme activity.</Empty>}
+      {lead && <details className="ecc-add"><summary>Add an activity</summary><ActivityForm data={data} save={save} /></details>}
+    </Panel>
+  </>;
+}
+
+function ActivityForm({ activity, data, save }: { activity?: Activity; data: Snapshot; save: Save }) {
+  return <Form label={activity ? 'Save activity' : 'Add activity'} reset={!activity}
+    onSave={values => save('activity_details', { ...values, id: activity?.id })}>
+    <div className="ecc-field-grid">
+      <TextField label="Activity title" name="title" value={activity?.title} required />
+      <Field label="Game"><select name="game" defaultValue={activity?.game ?? ''}><option value="">None</option>
+        {data.games.map(game => <option key={game.id} value={game.id}>{game.name}</option>)}</select></Field>
+      <Field label="Scheduled start"><input name="scheduled_start" type="datetime-local" required defaultValue={timeInput(activity?.scheduled_start ?? data.event.starts_at, data.event.time_zone)} /></Field>
+      <Field label="Scheduled end"><input name="scheduled_end" type="datetime-local" required defaultValue={timeInput(activity?.scheduled_end ?? data.event.starts_at, data.event.time_zone)} /></Field>
+      <Field label="Facilitator"><StaffSelect staff={data.staff} value={activity?.facilitator} /></Field>
+      <TextField label="Equipment" name="equipment" value={activity?.equipment} maxLength={4000} />
+      <NoteField label="Instructions" name="instructions" value={activity?.instructions} />
+      <NoteField label="Internal notes" name="notes" value={activity?.notes} />
+    </div>
+  </Form>;
+}
+export function StaffSelect({ staff, value }: { staff: Snapshot['staff']; value?: string | null }) {
+  return <select name="facilitator" defaultValue={value ?? ''}><option value="">Unassigned</option>
+    {staff.map(member => <option key={member.user_id} value={member.user_id}>{member.name}</option>)}</select>;
+}
+
+export function LiveControl({ data }: { data: Snapshot }) {
+  const now = useNow();
+  const { active, next, progress } = programme(data.activities);
+  const zone = data.event.time_zone;
+  const startDelay = active?.started_at ? Date.parse(active.started_at) - Date.parse(active.scheduled_start) : 0;
+  const nextDelay = next ? now - Date.parse(next.scheduled_start) : 0;
+  const minutesLate = Math.floor(Math.max(startDelay, nextDelay) / 60000);
+  const closingSeconds = Math.max(0, Math.ceil((Date.parse(data.event.closes_at) - now) / 1000));
+  const facilitator = data.staff.find(member => member.user_id === (active?.facilitator ?? next?.facilitator))?.name;
+  return <section className="ecc-live">
+    <div className="ecc-live-top"><h2><Clock3 size={20} /> Live event control</h2><span className="ecc-live-state">{active ? statusLabels[active.status] : 'Standing by'}</span></div>
+    <div className="ecc-live-body">
+      <div><span className="ecc-live-label">Current activity</span><h3>{active?.title ?? 'No active activity'}</h3><p>{facilitator ? 'Facilitator · ' + facilitator : 'Facilitator unassigned'}</p></div>
+      <div><span className="ecc-live-label">Time remaining</span><strong className="ecc-timer">{active ? duration(remaining(active, now)) : '—'}</strong></div>
+    </div>
+    <div className="ecc-live-meta">
+      <div><span className="ecc-live-label">Next activity</span><strong>{next?.title ?? 'Programme complete'}</strong></div>
+      <div><span className="ecc-live-label">Scheduled / actual start</span><strong>{active || next ? time((active ?? next)!.scheduled_start, zone) : '—'} / {active?.started_at ? time(active.started_at, zone) : '—'}</strong></div>
+      <div><span className="ecc-live-label">Closing at {time(data.event.closes_at, zone)}</span><strong>{duration(closingSeconds)}</strong></div>
+      <div><span className="ecc-live-label">Programme progress</span><strong>{progress}%</strong>
+        {minutesLate > 0 && <span className="ecc-delay"> · {minutesLate} min behind</span>}</div>
+    </div>
+  </section>;
+}
+
+export function DisplayControl({ data, save }: { data: Snapshot; save: Save }) {
+  const canPublish = isLead(data.role) || data.role === 'technical';
+  return <Panel title="Audience display" actions={<a className="ecc-button ecc-primary" href={displayPath + '/' + data.event.id} target="_blank" rel="noreferrer">Open live display ↗</a>}>
+    <p className="ecc-muted">On screen · {data.display ? data.display.mode : 'Standing by'}</p>
+    {canPublish && <>
+      <div className="ecc-actions">
+        <button onClick={() => void save('display', { command: 'leaderboard' })}>Publish approved leaderboard</button>
+        {isLead(data.role) && <button onClick={() => {
+          if (window.confirm('Publish the current approved scores as final results?')) void save('display', { command: 'final' });
+        }}>Publish final results</button>}
+        <button onClick={() => void save('display', { command: 'clear' })}>Clear display</button>
+      </div>
+      <Form label="Show activity" onSave={values => save('display', { ...values, command: 'activity' })}>
+        <Field label="Activity for the display"><select name="id" required defaultValue=""><option value="" disabled>Select an activity</option>
+          {data.activities.map(activity => <option key={activity.id} value={activity.id}>{activity.title}</option>)}</select></Field>
+      </Form>
+      <Form label="Publish announcement" reset onSave={values => save('display', { ...values, command: 'announcement' })}>
+        <NoteField label="Announcement" name="message" maxLength={300} required />
+      </Form>
+    </>}
+  </Panel>;
+}

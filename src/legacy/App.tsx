@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
+import { controlPath, displayPath } from "../event-control/model";
 import { App as Index } from "../App";
 const About = lazy(() => import("./pages/About"));
 const GameDay = lazy(() => import("./pages/GameDay"));
@@ -17,6 +18,8 @@ const HireUs = lazy(() => import("./pages/HireUs"));
 const Packages = lazy(() => import("./pages/Packages"));
 const Contact = lazy(() => import("./pages/Contact"));
 const RootsRegistration = lazy(() => import("./pages/RootsRegistration"));
+const EventControl = lazy(() => import("../event-control/EventControl"));
+const EventAudienceDisplay = lazy(() => import("../event-control/AudienceDisplay"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Auth = lazy(() => import("./pages/Auth"));
 const Teams = lazy(() => import("./pages/Teams"));
@@ -86,6 +89,8 @@ const App = () => (
               <Route path="/contact" element={<Contact />} />
               <Route path="/key&roots" element={<RootsRegistration />} />
               <Route path="/roots" element={<LegacyRedirect to="/key&roots" />} />
+              <Route path={`${controlPath}/:eventKey?/:view?`} element={<EventControl />} />
+              <Route path={`${displayPath}/:eventKey`} element={<EventAudienceDisplay />} />
               <Route path="/corporate-team-bonding" element={<LegacyRedirect to="/hire-us/corporate" />} />
               <Route path="/hire-us" element={<HireUs />} />
               <Route path="/hire-us/corporate" element={<CorporateTeamBonding />} />
