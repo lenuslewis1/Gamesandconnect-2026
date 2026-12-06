@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+
+const event = 'roots-2026';
+const users = {
+  lead:'10000000-0000-4000-8000-000000000001',
+  clerk:'10000000-0000-4000-8000-000000000002',
+  judge:'10000000-0000-4000-8000-000000000003',
+  technical:'10000000-0000-4000-8000-000000000004',
+  viewer:'10000000-0000-4000-8000-000000000005',
+  unrelated:'10000000-0000-4000-8000-000000000006',
+  facilitator:'10000000-0000-4000-8000-000000000007',
+};
+const registration = '20000000-0000-4000-8000-000000000001';
+const walkIn = '20000000-0000-4000-8000-000000000002';
+
+test('Roots event migration connects the registration roster and enforces event operations and display permissions', async () => {
+  const db = new PGlite();
+  async function as(user) {
+    await db.exec('reset role');
+    await db.query("select set_config('request.user_id',$1,false)", [user ?? '']);
+    await db.exec(user ? 'set role authenticated' : 'set role anon');
+  }
+  const snapshot = async (eventKey = event) => (await db.query('select public.event_ops_snapshot($1) as data',[eventKey])).rows[0].data;
+  const save = (operation, payload, eventKey = event) => db.query('select public.event_ops_save($1,$2,$3)',[eventKey,operation,payload]);
+  try {
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role;
+      create schema auth; create schema private;
+      create publication supabase_realtime;
+      create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz);
+      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.user_id',true),'')::uuid $$;
+      create function auth.jwt() returns jsonb language sql stable as $$ select '{}'::jsonb $$;
+      grant usage on schema auth to authenticated, anon;
+    `);
+    for (const [name,id] of Object.entries(users)) {
+      await db.query('insert into auth.users values($1,$2,now())',[id,name === 'lead' ? 'gamesandconnectgh@gmail.com' : name+'@example.test']);
+    }
+    const folder = new URL('../supabase/migrations/',import.meta.url);
+    for (const migration of ['20261129132224_key_roots_registrations.sql','20261205082937_event_control_centre.sql']) {
+      await db.exec(await readFile(new URL(migration,folder),'utf8'));
+    }
+
+    await db.exec('begin');
+    await db.exec(await readFile(new URL('20261206083528_roots_agreed_programme.sql',folder),'utf8'));
+    await as(users.lead);
+    const agreed = await snapshot();
+    assert.equal(agreed.event.points_cap,80);
+    assert.equal(agreed.activities.length,22);
+    assert.match(agreed.activities[0].scheduled_start,/T14:30:00/);
+    assert.equal(agreed.activities[3].title,'Late team allocation');
+    assert.equal(agreed.activities[20].title,'Group photo and closing');
+    assert.equal(agreed.items.filter(item => item.kind === 'charades').length,16);
+    assert.equal(agreed.items.filter(item => item.kind === 'fixtures').length,5);
+    assert.equal(agreed.items.filter(item => item.kind === 'awards').length,6);
+    assert.ok(agreed.games.every(game => game.rules && game.equipment));
+    await db.exec('rollback');
+
+    await as(null);
+    await db.query(`insert into public.key_roots_registrations(id,full_name,organisation,department,phone,email,accessibility,attendance,acknowledged)
+      values($1,'Ama Test','Roots Hospitality International','Rooms','0200000000','ama@example.test','Private note','Yes',true)`,[registration]);
+    await assert.rejects(snapshot(), /permission denied/);
+    await assert.rejects(db.exec('select * from public.key_roots_registrations'), /permission denied/);
+    assert.equal((await db.query('select * from public.event_ops_display')).rows.length,0);
+    await as(users.unrelated);
+    await assert.rejects(snapshot(), /do not have access/i);
+
+    await as(users.lead);
+    assert.equal((await snapshot()).activities.length,21);
+    assert.equal((await snapshot()).teams.length,10);
+    for (const [name,role] of [['clerk','check_in'],['judge','judge'],['technical','technical'],['viewer','viewer'],['facilitator','facilitator']]) {
+      await save('staff',{ user_id: users[name], name, role });
+    }
+    assert.equal((await snapshot()).people[0].id,registration);
+    assert.equal((await snapshot()).people[0].phone,undefined);
+    assert.equal((await db.query('select public.event_ops_registration_details($1,$2) as result',[event,registration])).rows[0].result.phone,'0200000000');
+    await save('allocate',{assignments:[{person:registration,team:1}]});
+    await save('team',{team:1,name:'Red',colour:'#C53B49',captain:registration});
+    await save('create_event',{ name:'Future Corporate Event',venue:'Accra',time_zone:'Africa/Accra',points_cap:70,starts_at:'2027-02-01T16:00',closes_at:'2027-02-01T21:00'},'future-event');
+    assert.equal((await snapshot('future-event')).people.length,0);
+
+    await as(users.viewer);
+    assert.deepEqual(await snapshot(),{role:'viewer'});
+    await assert.rejects(save('display',{command:'leaderboard'}), /do not have access/i);
+    await as(users.clerk);
+    assert.equal((await snapshot()).people[0].team,1);
+    assert.equal((await snapshot()).games.length,0);
+    await assert.rejects(snapshot('future-event'), /do not have access/i);
+    await assert.rejects(db.query('select public.event_ops_registration_details($1,$2)',[event,registration]), /private registration details/i);
+    await assert.rejects(save('assign',{person:registration,team:2}), /role cannot/i);
+    await save('check_in',{person:registration});
+    await assert.rejects(save('check_in',{person:registration}), /already checked in/i);
+    await assert.rejects(save('walk_in',{person:walkIn,full_name:'Ama Test',organisation:'Roots Hospitality International',team:2}), /possible duplicate/i);
+    await save('walk_in',{person:walkIn,full_name:'Kojo Test',organisation:'Other / Invited Guest',team:2});
+    await save('walk_in',{person:walkIn,full_name:'Kojo Test',organisation:'Other / Invited Guest',team:2});
+    assert.equal((await snapshot()).people.length,2);
+    assert.equal((await snapshot()).people[0].checked_by,users.clerk);
+
+    await as(users.facilitator);
+    await assert.rejects(save('submit_score',{game:'jenga',team:1,raw:'12 blocks'}), /assigned to another/i);
+    await as(users.lead);
+    await save('game',{game:'fitness',name:'Corporate Fitness Challenge',description:'',objectives:'',rules:'',equipment:'',facilitator:users.facilitator,
+      representatives:3,participation:'Volunteers only',voluntary:true,strenuous:true});
+    await as(users.facilitator);
+    await assert.rejects(save('representative',{game:'fitness',person:registration}), /voluntary participation/i);
+    await save('representative',{game:'fitness',person:registration,opted_in:true});
+    await save('submit_score',{game:'fitness',team:1,raw:'12 repetitions'});
+
+    await as(users.judge);
+    const version = async game => (await snapshot()).scores.find(score => score.team === 1 && score.game === game).updated_at;
+    await save('review_score',{game:'fitness',team:1,command:'approve',points:50,updated_at:await version('fitness')});
+    await save('submit_score',{game:'jenga',team:1,raw:'12 blocks'});
+    const reviewVersion = await version('jenga');
+    await assert.rejects(save('review_score',{game:'jenga',team:1,command:'approve',points:21,updated_at:reviewVersion}), /championship cap/i);
+    await save('review_score',{game:'jenga',team:1,command:'approve',points:20,updated_at:reviewVersion});
+    await assert.rejects(save('review_score',{game:'jenga',team:1,command:'approve',points:19,updated_at:reviewVersion}), /score changed/i);
+    await assert.rejects(save('review_score',{game:'jenga',team:1,command:'approve',points:19,updated_at:await version('jenga')}), /reason/i);
+
+    await as(users.lead);
+    await save('display',{command:'final'});
+    await as(null);
+    const leaderboard = (await db.query('select snapshot from public.event_ops_display')).rows[0].snapshot;
+    assert.equal(leaderboard.final,true);
+    assert.equal(leaderboard.leaderboard[0].points,70);
+    await as(users.lead);
+    await save('undo_check_in',{person:registration});
+    const opening = (await snapshot()).activities[0];
+    const second = (await snapshot()).activities[1];
+    await save('activity',{id:second.id,command:'up'});
+    assert.equal((await snapshot()).activities[0].id,second.id);
+    await save('activity',{command:'next'});
+    await assert.rejects(save('activity',{id:opening.id,command:'start'}), /active activity first/i);
+    await save('display',{command:'activity',id:second.id});
+
+    await as(users.technical);
+    await save('activity',{id:second.id,command:'pause'});
+    await save('activity',{id:second.id,command:'extend',minutes:5});
+    await assert.rejects(save('activity',{id:second.id,command:'complete'}), /timer controls/i);
+
+    await as(null);
+    const board = (await db.query('select snapshot from public.event_ops_display')).rows[0].snapshot;
+    assert.equal(board.activity.status,'paused');
+    assert.ok(board.activity.paused_seconds >= 1199);
+    assert.equal(board.leaderboard,undefined);
+    assert.ok(!JSON.stringify(board).includes('Ama Test'));
+    await assert.rejects(db.exec("update public.event_ops_display set snapshot='{}'"), /permission denied/);
+    await assert.rejects(db.exec('select * from event_ops.audit'), /permission denied/);
+  } finally { await db.close(); }
+});
