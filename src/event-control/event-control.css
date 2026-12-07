@@ -267,10 +267,10 @@
 .ecc-score-grid td[data-status=approved], .ecc-score-total { font-weight: 700; color: #244b32; }
 .ecc-score-editor { display: grid; gap: .6rem; padding: .85rem; margin-top: .75rem; background: #f3f7f1; border-radius: .6rem; }
 .ecc-score-editor header { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
-.ecc-game-tabs { display:flex; flex-wrap:wrap; gap:.3rem; border-bottom:1px solid var(--ecc-line); padding-bottom:.5rem; }
-.ecc-game-tabs a { display:flex; align-items:center; min-height:42px; padding:.55rem .8rem; border-radius:.45rem; text-decoration:none; }
-.ecc-game-tabs a:hover { background:var(--ecc-soft); }
-.ecc-game-tabs a[aria-current=page] { background:var(--ecc-forest); color:var(--ecc-white); font-weight:650; }
+.ecc-game-tabs { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(7.5rem,100%),1fr)); gap:.55rem; }
+.ecc .ecc-game-tabs button { min-height:48px; overflow-wrap:anywhere; }
+.ecc .ecc-game-tabs button[aria-pressed=true] { background:var(--ecc-lime); color:var(--ecc-forest); border-color:var(--ecc-lime); font-weight:650; }
+.ecc-game-fixtures > summary { margin-bottom:.6rem; }
 .ecc-game-stage { display:grid; gap:.85rem; padding:clamp(1rem,3vw,1.85rem); border-radius:.75rem; background:var(--ecc-forest); color:var(--ecc-white); }
 .ecc-game-stage :focus-visible { outline-color:var(--ecc-lime); }
 .ecc-game-stage header { display:flex; justify-content:space-between; flex-wrap:wrap; gap:.4rem 1rem; align-items:center; }

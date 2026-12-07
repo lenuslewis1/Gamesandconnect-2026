@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { BarChart3, CalendarDays, CheckSquare, ChevronLeft, ChevronRight, ClipboardList, Gamepad2, House, LogOut, MapPin, Menu, Monitor, Settings2, ShieldCheck, Sparkles, Swords, Trophy, UserCheck, UsersRound, Workflow } from 'lucide-react';
+import { BarChart3, CalendarDays, CheckSquare, ChevronLeft, ChevronRight, Gamepad2, House, LogOut, MapPin, Menu, Monitor, Settings2, ShieldCheck, Trophy, UserCheck, UsersRound, Workflow } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { isAllowedAdminEmail } from '@/lib/adminAccess';
 import { supabase } from '@/lib/supabase';
@@ -9,8 +9,6 @@ import KeyRootsRegistrations from '@/pages/admin/KeyRootsRegistrations';
 import { saveEvent, useEventData } from './api';
 import { Leaderboard, Scoring } from './Games';
 import { GameWorkspace } from './GameWorkspace';
-import { CharadesPlayer } from './CharadesPlayer';
-import { FixtureBallot } from './FixtureBallot';
 import { liveRootsPreview, RegistrationCountSource } from './LiveRegistrationCount';
 import { Dashboard, Facilitators, OperationsList, Reports, Settings } from './Operations';
 import { Participants, Teams } from './Participants';
@@ -25,9 +23,6 @@ const modules = [
   { key: 'check-in', name: 'Check-In', icon: UserCheck, group: 'People' },
   { key: 'teams', name: 'Teams', icon: ShieldCheck, group: 'People' },
   { key: 'games', name: 'Games', icon: Gamepad2, group: 'Competition' },
-  { key: 'charades', name: 'Charades', icon: Sparkles, group: 'Competition' },
-  { key: 'quiz', name: 'Quiz Management', icon: ClipboardList, group: 'Competition' },
-  { key: 'fixtures', name: 'Tournament Fixtures', icon: Swords, group: 'Competition' },
   { key: 'scoring', name: 'Live Scoring', icon: BarChart3, group: 'Competition' },
   { key: 'leaderboard', name: 'Leaderboard', icon: Trophy, group: 'Competition' },
   { key: 'programme', name: 'Programme & Timers', icon: CalendarDays, group: 'Event operations' },
@@ -39,9 +34,9 @@ const modules = [
   { key: 'settings', name: 'Settings', icon: Settings2, group: 'Administration' },
 ];
 const access: Partial<Record<Role, string[]>> = {
-  facilitator: ['dashboard','teams','games','charades','fixtures','scoring','leaderboard','programme','facilitators','equipment','display'],
-  judge: ['dashboard','games','fixtures','scoring','leaderboard','programme','awards','display'],
-  technical: ['dashboard','games','quiz','leaderboard','programme','facilitators','equipment','display'],
+  facilitator: ['dashboard','teams','games','scoring','leaderboard','programme','facilitators','equipment','display'],
+  judge: ['dashboard','games','scoring','leaderboard','programme','awards','display'],
+  technical: ['dashboard','games','leaderboard','programme','facilitators','equipment','display'],
   check_in: ['check-in','participants','teams'],
 };
 const groups = [...new Set(modules.map(module => module.group))];
@@ -212,6 +207,7 @@ const saveMessages: Record<string,string> = {
   display: 'Audience display updated.', create_event: 'Event created.',
 };
 function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: string; view?: string; refresh: () => Promise<unknown> }) {
+  const location = useLocation();
   const { signOut } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -245,6 +241,12 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
   const feedback = notice && <div role={notice.error ? 'alert' : 'status'} className={'ecc-feedback' + (notice.error ? ' ecc-feedback-error' : '')}>
     <span>{notice.text}</span><button aria-label="Dismiss message" onClick={() => setNotice(null)}>×</button>
   </div>;
+  const legacyGame = view === 'charades' ? 'charades' : view === 'quiz' ? 'kahoot' : view === 'fixtures' ? 'tug' : null;
+  if (legacyGame && allowed.some(item => item.key === 'games')) {
+    const search = new URLSearchParams(location.search);
+    search.set('game',legacyGame);
+    return <Navigate replace to={{pathname:pathFor(event.id,'games'),search:`?${search}`,hash:location.hash}} />;
+  }
   if (view && view !== module.key) return <Navigate replace to={pathFor(event.id, module.key)} />;
   return <div className={'ecc ecc-shell' + (collapsed ? ' ecc-collapsed' : '')}>
     {mobile && <button className="ecc-scrim" onClick={() => setMobile(false)} aria-label="Close navigation" />}
@@ -300,9 +302,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
           {module.key === 'facilitators' && <Facilitators data={data} save={save} userId={userId} />}
           {module.key === 'reports' && <Reports data={data} />}
           {module.key === 'settings' && <Settings data={data} save={save} create={(key, values) => write(key,'create_event',values)} />}
-          {module.key === 'charades' && <CharadesPlayer data={data} save={save} userId={userId} />}
-          {module.key === 'fixtures' && <FixtureBallot data={data} />}
-          {(module.key === 'quiz' || module.key === 'fixtures' || module.key === 'equipment' || module.key === 'awards') &&
+          {(module.key === 'equipment' || module.key === 'awards') &&
             <OperationsList data={data} save={save} kind={module.key} />}
         </div>
         </PanelNotice.Provider>

@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CharadesPlayer } from './CharadesPlayer';
 import { FixtureBallot } from './FixtureBallot';
 import { GameManagement } from './Games';
 import { GameRound } from './GameRound';
+import { OperationsList } from './Operations';
 import { controlPath, isLead, programme, statusLabels, type Save, type Snapshot } from './model';
 import { Panel, TeamName } from './ui';
 
@@ -13,12 +15,12 @@ const gameTabLabels: Readonly<Record<string,string>> = {
 export function GameWorkspace({ data, save, userId, onSelect }: {
   data: Snapshot; save: Save; userId: string; onSelect: () => void;
 }) {
-  const [search] = useSearchParams();
+  const [search, setSearch] = useSearchParams();
   const gameOrder = [...new Set(data.activities.flatMap(slot => slot.game ? [slot.game] : []))];
   const position = new Map(gameOrder.map((id,index) => [id,index]));
   const order = (id: string) => position.get(id) ?? gameOrder.length;
   const games = [...data.games].sort((a,b) => order(a.id) - order(b.id) || a.name.localeCompare(b.name));
-  const game = games.find(item => item.id === search.get('game')) ?? games[0];
+  const game = games.find(item => item.id === search.get('game'));
   const scores = data.scores.filter(score => score.game === game?.id);
   const base = `${controlPath}/${data.event.id}`;
   const { active } = programme(data.activities);
@@ -28,15 +30,22 @@ export function GameWorkspace({ data, save, userId, onSelect }: {
   const canStart = slot && !active && ['upcoming','preparing','ready'].includes(slot.status);
 
   return <>
+    {games.length > 0 && <div className="ecc-game-tabs" role="group" aria-label="Choose a game">
+      {games.map(item => <button key={item.id} type="button" aria-label={item.name} title={item.name}
+        aria-pressed={item.id === game?.id} aria-controls={game?.id === item.id ? 'ecc-selected-game' : undefined}
+        onClick={() => {
+          if (item.id === game?.id) return;
+          const selection = new URLSearchParams(search);
+          selection.set('game',item.id);
+          onSelect();
+          setSearch(selection);
+        }}>
+        {Object.hasOwn(gameTabLabels,item.id) ? gameTabLabels[item.id] : item.name}
+      </button>)}
+    </div>}
     {game && <>
-      <nav className="ecc-game-tabs" aria-label="Game tabs">
-        {games.map(item => <Link key={item.id} to={{search:'?game=' + encodeURIComponent(item.id)}} onClick={onSelect}
-          aria-label={item.name} title={item.name} aria-current={item.id === game.id ? 'page' : undefined}>
-          {Object.hasOwn(gameTabLabels,item.id) ? gameTabLabels[item.id] : item.name}
-        </Link>)}
-      </nav>
-      <div className="ecc-sections" key={game.id}>
-        {game.id === 'tug' && <FixtureBallot data={data} fixedGame={game.id} />}
+      <div id="ecc-selected-game" className="ecc-sections" key={game.id}>
+        {game.id === 'tug' && <FixtureBallot data={data} gameId={game.id} />}
         {game.id === 'charades' ? <CharadesPlayer data={data} save={save} userId={userId} /> :
           <GameRound data={data} game={game} save={save} userId={userId} />}
         <Panel title="Team results" actions={<div className="ecc-actions">
@@ -55,8 +64,20 @@ export function GameWorkspace({ data, save, userId, onSelect }: {
             </li>;
           })}</ul> : <p className="ecc-muted">Add teams before recording results.</p>}
         </Panel>
+        {game.id === 'kahoot' && (lead || data.role === 'technical') && <OperationsList data={data} save={save} kind="quiz" />}
+        {game.id === 'tug' && data.role !== 'technical' && <OperationsList data={data} save={save} kind="fixtures" />}
+        {game.id !== 'tug' && data.role !== 'technical' && <GameFixtureDraw data={data} gameId={game.id} />}
       </div>
     </>}
-    <GameManagement key={game?.id} game={game} data={data} save={save} userId={userId} />
+    {(game || lead) && <GameManagement key={game?.id} game={game} data={data} save={save} userId={userId} />}
+    {!games.length && !lead && <p className="ecc-muted">No games are scheduled for this event.</p>}
   </>;
+}
+
+function GameFixtureDraw({ data, gameId }: { data: Snapshot; gameId: string }) {
+  const [open, setOpen] = useState(false);
+  return <details className="ecc-game-fixtures" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Fixture draw</summary>
+    {open && <FixtureBallot data={data} gameId={gameId} />}
+  </details>;
 }
