@@ -65,7 +65,7 @@ const itemConfig: Record<ItemKind, { title: string; singular: string; details: s
   equipment: { title: 'Equipment checklist', singular: 'Item', details: 'Location or setup notes', status: 'Ready' },
   charades: { title: 'Industry Charades prompts', singular: 'Prompt', details: 'Category and facilitator notes', status: 'Used' },
   quiz: { title: 'Quiz question bank', singular: 'Question', details: 'Answers, correct option or Kahoot link', status: 'Ready' },
-  fixtures: { title: 'Tournament fixtures', singular: 'Fixture', details: 'Teams, round, timing and match result', status: 'Complete' },
+  fixtures: { title: 'Fixture planning notes', singular: 'Fixture note', details: 'Teams, round, timing and match result', status: 'Complete' },
   awards: { title: 'Awards', singular: 'Award', details: 'Recipient, citation and presentation notes', status: 'Presented' },
   incidents: { title: 'Incident reports', singular: 'Incident', details: 'What happened and action taken', status: 'Resolved' },
 };

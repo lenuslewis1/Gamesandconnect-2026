@@ -80,6 +80,36 @@ test('Roots event migration connects the registration roster and enforces event 
     assert.equal(general.at(-1).title,'brush your teeth');
     assert.equal(general.filter(item => item.title === 'honk').length,2);
     assert.equal(general.filter(item => item.title === 'curtain').length,2);
+
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261207123958_event_fixture_ballots.sql',folder),'utf8'));
+    const viewBallot = async () => (await db.query(
+      'select public.event_ops_fixture_ballot($1,$2) as draw',[event,'tug'])).rows[0].draw;
+    const changeBallot = async (action, payload) => (await db.query(
+      'select public.event_ops_change_fixture_ballot($1,$2,$3,$4) as draw',[event,'tug',action,payload])).rows[0].draw;
+    async function ballotRejects(run, pattern) {
+      await db.exec('savepoint ballot_validation');
+      await assert.rejects(run(),pattern);
+      await db.exec('rollback to ballot_validation; release ballot_validation');
+    }
+    await as(users.unrelated);
+    await ballotRejects(viewBallot,/cannot view/i);
+    await ballotRejects(() => changeBallot('publish_round',{revision:0,teams:[]}),/only an event lead or judge/i);
+    await as(users.lead);
+    assert.deepEqual(await viewBallot(),{revision:0,rounds:[]});
+    await ballotRejects(() => changeBallot('publish_round',{revision:0,teams:[1,1,3,4,5,6,7,8,9,10]}),/every eligible team once/i);
+    let draw = await changeBallot('publish_round',{revision:0,teams:[10,1,9,2,8,3,7,4,6,5]});
+    assert.equal(draw.rounds[0].length,5);
+    assert.deepEqual(draw.rounds[0][0],{first:10,second:1,winner:null});
+    await ballotRejects(() => changeBallot('publish_round',{revision:1,teams:[10,9,8,7,6]}),/every winner/i);
+    await ballotRejects(() => changeBallot('record_winner',{revision:1,match:0,winner:9}),/one of the two teams/i);
+    for (const [match,winner] of [10,9,8,7,6].entries()) {
+      draw = await changeBallot('record_winner',{revision:draw.revision,match,winner});
+    }
+    await ballotRejects(() => changeBallot('publish_round',{revision:1,teams:[10,9,8,7,6]}),/another operator/i);
+    draw = await changeBallot('publish_round',{revision:draw.revision,teams:[6,7,9,10,8]});
+    assert.deepEqual(draw.rounds[1][2],{first:8,second:null,winner:8});
+    assert.deepEqual(await viewBallot(),draw);
     await db.exec('rollback');
 
     await as(null);

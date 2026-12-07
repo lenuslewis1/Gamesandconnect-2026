@@ -9,6 +9,7 @@ import KeyRootsRegistrations from '@/pages/admin/KeyRootsRegistrations';
 import { saveEvent, useEventData } from './api';
 import { Games, Leaderboard, Scoring } from './Games';
 import { CharadesPlayer } from './CharadesPlayer';
+import { FixtureBallot } from './FixtureBallot';
 import { liveRootsPreview, RegistrationCountSource } from './LiveRegistrationCount';
 import { Dashboard, Facilitators, OperationsList, Reports, Settings } from './Operations';
 import { Participants, Teams } from './Participants';
@@ -296,6 +297,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
           {module.key === 'reports' && <Reports data={data} />}
           {module.key === 'settings' && <Settings data={data} save={save} create={(key, values) => write(key,'create_event',values)} />}
           {module.key === 'charades' && <CharadesPlayer items={data.items.filter(item => item.kind === 'charades')} />}
+          {module.key === 'fixtures' && <FixtureBallot data={data} />}
           {(module.key === 'charades' || module.key === 'quiz' || module.key === 'fixtures' || module.key === 'equipment' || module.key === 'awards') &&
             <OperationsList data={data} save={save} kind={module.key} />}
         </div>
