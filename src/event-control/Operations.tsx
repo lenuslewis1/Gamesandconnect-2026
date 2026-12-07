@@ -1,5 +1,5 @@
 import { ClipboardCheck, Gamepad2, Megaphone, MonitorUp, Play, Radio, Trophy, UserCheck, Users, UsersRound } from 'lucide-react';
-import { counts, date, displayPath, downloadCsv, isLead, participantExport, programme, roleLabels, standings, time, timeInput, usesCheckIn, type ItemKind, type Role, type Save, type Snapshot } from './model';
+import { counts, date, displayPath, downloadCsv, gameView, isLead, participantExport, programme, roleLabels, standings, time, timeInput, usesCheckIn, type ItemKind, type Role, type Save, type Snapshot } from './model';
 import { Bars, Empty, Field, Form, NoteField, Panel, TextField } from './ui';
 import { LiveControl } from './Programme';
 import { LiveRegistrationCount } from './LiveRegistrationCount';
@@ -37,7 +37,8 @@ export function Dashboard({ data, save, userId, go, liveRoster = false }: { data
     <div className="ecc-quick-actions" aria-label="Quick actions">
       {lead && checkInEnabled && <button onClick={() => go('check-in')}><UserCheck size={17} /> Check in</button>}
       {!technical && <button onClick={() => go('scoring')}><Trophy size={17} /> Scores</button>}
-      {lead && <button disabled={!!active || !next} onClick={() => void save('activity', { command: 'next' })}><Play size={17} /> Start next activity</button>}
+      {lead && <button disabled={!!active || !next} onClick={() => next?.game ? go(gameView(next.game)) : void save('activity',{command:'next'})}>
+        <Play size={17} /> {next?.game ? 'Review next game’s rules' : 'Start next activity'}</button>}
       <a className="ecc-button" href={displayPath + '/' + data.event.id} target="_blank" rel="noreferrer"><MonitorUp size={17} /> Open live display</a>
       {(lead || technical) && <button onClick={() => go('display')}><Megaphone size={17} /> Announce</button>}
     </div>

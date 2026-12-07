@@ -2,6 +2,7 @@ export const rootEvent = 'roots-2026';
 export const usesCheckIn = (eventId: string) => eventId !== rootEvent;
 export const controlPath = '/event-control';
 export const displayPath = '/event-display';
+export const gameView = (gameId: string) => `games?game=${encodeURIComponent(gameId)}`;
 
 const rootsGameResults: Readonly<Record<string,string>> = {
   chants: 'Enter the judges’ points from 0 to 10.',

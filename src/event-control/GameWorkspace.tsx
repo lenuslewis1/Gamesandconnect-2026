@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Monitor, RotateCcw } from 'lucide-react';
 import { CharadesPlayer } from './CharadesPlayer';
@@ -8,7 +8,7 @@ import { GameManagement } from './Games';
 import { GameRuleCopy } from './GameRuleCopy';
 import { GameRound } from './GameRound';
 import { OperationsList } from './Operations';
-import { controlPath, isLead, programme, rootEvent, statusLabels, type Save, type Snapshot } from './model';
+import { controlPath, isLead, programme, rootEvent, statusLabels, type Game, type Save, type Snapshot } from './model';
 import { rootsGameRules } from './rootsGameRules';
 import { Panel, TeamName } from './ui';
 
@@ -70,17 +70,16 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
         }} aria-describedby="ecc-restart-note"><RotateCcw size={17} aria-hidden="true" /> Restart game</button>
         <small id="ecc-restart-note" className="ecc-muted">Clears the current round and reloads saved results.</small>
       </div>
-      <div id="ecc-selected-game" className="ecc-sections" key={`${game.id}:${roundVersion}`}>
+      <GameRulesStep key={`${game.id}:${roundVersion}`} game={game} rules={rules}>
+        {lead && slot && canStart && <div className="ecc-actions"><button type="button" className="ecc-primary"
+          onClick={() => void save('activity',{id:slot.id,command:'start'})}>Start game</button></div>}
         {game.id === 'chants' && <ChantsWorkspace data={data} game={game} save={save} userId={userId} />}
-        {rules && <Panel title={`${rules.name} rules and scoring`} className="ecc-game-rules" fullscreen>
-          <GameRuleCopy rules={rules} />
-        </Panel>}
         {game.id === 'tug' && <FixtureBallot data={data} gameId={game.id} />}
         {game.id === 'charades' ? <CharadesPlayer data={data} save={save} userId={userId} /> :
           game.id !== 'chants' && <GameRound data={data} game={game} save={save} userId={userId} />}
         <Panel title="Team results" actions={<div className="ecc-actions">
-          {lead && slot && (canStart || canComplete) && <button type="button" className="ecc-primary"
-            onClick={() => void save('activity',{id:slot.id,command:canComplete ? 'complete' : 'start'})}>{canComplete ? 'Complete game' : 'Start game'}</button>}
+          {lead && slot && canComplete && <button type="button" className="ecc-primary"
+            onClick={() => void save('activity',{id:slot.id,command:'complete'})}>Complete game</button>}
           <Link className="ecc-button" to={`${base}/programme`}>Programme &amp; Timers</Link>
         </div>}>
           {slot && <p className="ecc-muted">{statusLabels[slot.status]}{(lead || data.role === 'judge') && ` · ${scores.length} of ${data.teams.length} team results recorded`}</p>}
@@ -97,11 +96,31 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
         {game.id === 'kahoot' && (lead || data.role === 'technical') && <OperationsList data={data} save={save} kind="quiz" />}
         {game.id === 'tug' && data.role !== 'technical' && <OperationsList data={data} save={save} kind="fixtures" />}
         {game.id !== 'tug' && data.role !== 'technical' && <GameFixtureDraw data={data} gameId={game.id} />}
-      </div>
+        <GameManagement game={game} data={data} save={save} userId={userId} />
+      </GameRulesStep>
     </>}
-    {(game || lead) && <GameManagement key={game?.id} game={game} data={data} save={save} userId={userId} />}
+    {!game && lead && <GameManagement data={data} save={save} userId={userId} />}
     {!games.length && !lead && <p className="ecc-muted">No games are scheduled for this event.</p>}
   </>;
+}
+
+function GameRulesStep({ game, rules, children }: {
+  game: Game; rules?: typeof rootsGameRules[number]; children: ReactNode;
+}) {
+  const [ready, setReady] = useState(false);
+  const playArea = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (ready) playArea.current?.focus();
+  },[ready]);
+
+  return <div id="ecc-selected-game" className="ecc-sections" ref={playArea} tabIndex={ready ? -1 : undefined}>
+    {ready ? children : <Panel title={`${game.name} rules and scoring`} className="ecc-game-rules" fullscreen>
+      {rules ? <GameRuleCopy rules={rules} /> :
+        <p>{game.rules || game.description || 'Review the game with the facilitator before continuing.'}</p>}
+      <div className="ecc-actions ecc-spaced"><button type="button" className="ecc-primary" onClick={() => setReady(true)}>Continue to game</button></div>
+    </Panel>}
+  </div>;
 }
 
 function GameFixtureDraw({ data, gameId }: { data: Snapshot; gameId: string }) {

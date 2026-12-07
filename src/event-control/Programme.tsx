@@ -1,18 +1,23 @@
 import { useRef } from 'react';
 import { ArrowDown, ArrowUp, CirclePlay, Clock3 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useNow } from './api';
 import { FullscreenButton } from './FullscreenButton';
-import { displayPath, duration, isLead, programme, remaining, rootsResultHint, statusLabels, time, timeInput, type Activity, type Save, type Snapshot } from './model';
+import { controlPath, displayPath, duration, gameView, isLead, programme, remaining, rootsResultHint, statusLabels, time, timeInput, type Activity, type Save, type Snapshot } from './model';
 import { Empty, Field, Form, NoteField, Panel, TextField } from './ui';
 
 export function Programme({ data, save }: { data: Snapshot; save: Save }) {
+  const navigate = useNavigate();
   const lead = isLead(data.role);
   const technical = data.role === 'technical';
   const { active, next } = programme(data.activities);
   const [first, ...rest] = data.activities;
+  const reviewRules = (gameId: string) => navigate(`${controlPath}/${data.event.id}/${gameView(gameId)}`);
   return <>
     <LiveControl data={data} />
-    <Panel title="Run of show" fullscreen actions={lead && <button className="ecc-primary" disabled={!!active || !next} onClick={() => void save('activity', { command: 'next' })}><CirclePlay size={17} /> Start next</button>}>
+    <Panel title="Run of show" fullscreen actions={lead && <button className="ecc-primary" disabled={!!active || !next}
+      onClick={() => next?.game ? reviewRules(next.game) : void save('activity',{command:'next'})}>
+      <CirclePlay size={17} /> {next?.game ? 'Review next game’s rules' : 'Start next'}</button>}>
       <p className="ecc-muted">All scheduled times use {data.event.time_zone}.</p>
       {first ? <ol className="ecc-schedule">{[first, ...rest].map(activity => {
         const scheduled = activity.scheduled_start === activity.scheduled_end
@@ -41,7 +46,8 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
               : 'Complete the game to award championship points from the score sheet.'}</p>}
             <div className="ecc-actions">
               {lead && awaiting && <>
-                <button className="ecc-primary" disabled={!!active} onClick={() => action('start')}>Start</button>
+                <button className="ecc-primary" disabled={!!active} onClick={() => activity.game ? reviewRules(activity.game) : action('start')}>
+                  {activity.game ? 'Review game rules' : 'Start'}</button>
                 <button disabled={activity.status === 'preparing'} onClick={() => action('preparing')}>Mark preparing</button>
                 <button disabled={activity.status === 'ready'} onClick={() => action('ready')}>Mark ready</button>
                 <button onClick={() => action('up')} aria-label={'Move ' + activity.title + ' up'}><ArrowUp size={16} /></button>
