@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, Expand, Minimize, Pause, Play, SkipForward } from 'lucide-react';
+import { Check, Pause, Play, SkipForward } from 'lucide-react';
+import { FullscreenButton } from './FullscreenButton';
 import { canSubmitGameScore } from './Games';
 import type { Item, Save, Snapshot, Team } from './model';
 import { Field, Panel } from './ui';
@@ -32,8 +33,6 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
   const [secondsLeft, setSecondsLeft] = useState(roundSeconds);
   const [seconds, setSeconds] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [fullScreen, setFullScreen] = useState(false);
-  const [screenError, setScreenError] = useState('');
   const items = data.items.filter(item => item.kind === 'charades');
   const game = data.games.find(item => item.id === 'charades');
   const canScore = game && canSubmitGameScore(data, game, userId);
@@ -77,12 +76,6 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
     const timeout = window.setTimeout(() => advance(round, false), seconds * 1000);
     return () => window.clearTimeout(timeout);
   }, [advance, playing, seconds, round]);
-
-  useEffect(() => {
-    const change = () => setFullScreen(document.fullscreenElement === stage.current);
-    document.addEventListener('fullscreenchange', change);
-    return () => document.removeEventListener('fullscreenchange', change);
-  }, []);
 
   const saveRound = useCallback(async (completed: Round) => {
     if (!completed.scoreGame) return;
@@ -130,16 +123,6 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
     } : active);
   }
 
-  async function toggleFullScreen() {
-    setScreenError('');
-    try {
-      if (document.fullscreenElement === stage.current) await document.exitFullscreen();
-      else await stage.current?.requestFullscreen();
-    } catch {
-      setScreenError('Fullscreen is unavailable here. The prompt still works in this window.');
-    }
-  }
-
   return <Panel title="Play Charades">
     <div className="ecc-field-grid ecc-charades-select">
       <Field label="Prompt deck"><select value={deckKey} disabled={running || saveStatus === 'saving' || saveStatus === 'failed'} onChange={event => { reset(); setDeck(event.target.value); }}>
@@ -159,15 +142,13 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
         <option value={30}>Every 30 seconds</option>
       </select></Field>
     </div>
-    <section ref={stage} className="ecc-charades-stage" aria-label="Charades actor screen">
+    <section ref={stage} className="ecc-charades-stage ecc-activity-fullscreen" aria-label="Charades actor screen">
       <header><span>Charades · {deck.label}{round && ` · ${round.team.name}`}</span>
         <div className="ecc-charades-score">
           <span role="timer" aria-label="Time remaining">{round?.result === 'time' ? '0:00' : clock}</span>
           <span>{round?.correct ?? 0} correct</span>
         </div>
-        <button type="button" onClick={() => void toggleFullScreen()}>
-          {fullScreen ? <Minimize size={17} /> : <Expand size={17} />}{fullScreen ? 'Exit fullscreen' : 'Fullscreen'}
-        </button>
+        <FullscreenButton target={stage} name="Charades actor screen" />
       </header>
       <div className="ecc-charades-word" aria-live="polite" aria-atomic="true">
         {current && round && <small>Prompt {round.index + 1} of {round.cards.length}</small>}
@@ -211,7 +192,6 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
           </div>
         </form>
       </dialog>
-      {screenError && <p role="alert">{screenError}</p>}
     </section>
   </Panel>;
 }

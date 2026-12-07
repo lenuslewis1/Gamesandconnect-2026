@@ -13,7 +13,7 @@ export function Games({ data, save, userId }: { data: Snapshot; save: Save; user
         {data.games.map(row => <button key={row.id} className={gameId === row.id ? 'ecc-primary' : ''} aria-pressed={gameId === row.id} onClick={() => setGame(row.id)}>{row.name}</button>)}
       </nav>
     </Panel>
-    {game && <Panel title={game.name} key={game.id}>
+    {game && <Panel title={game.name} key={game.id} fullscreen>
       <dl className="ecc-definition">
         <div><dt>Description</dt><dd>{game.description || 'Awaiting game brief'}</dd></div>
         <div><dt>Objectives</dt><dd>{game.objectives || 'Awaiting game brief'}</dd></div>
@@ -78,7 +78,7 @@ export function Scoring({ data, save, userId }: { data: Snapshot; save: Save; us
   const reviewer = isLead(data.role) || data.role === 'judge';
   const allowedGames = data.games.filter(game => canSubmitGameScore(data, game, userId));
   return <>
-    {allowedGames.length > 0 && <Panel title="Submit raw result">
+    {allowedGames.length > 0 && <Panel title="Submit raw result" fullscreen>
       <Form label="Submit for review" reset onSave={values => save('submit_score', values)}><div className="ecc-field-grid">
         <Field label="Game"><select name="game" required defaultValue=""><option value="" disabled>Select game</option>
           {allowedGames.map(game => <option key={game.id} value={game.id}>{game.name}</option>)}</select></Field>
@@ -87,7 +87,7 @@ export function Scoring({ data, save, userId }: { data: Snapshot; save: Save; us
         <NoteField label="Raw result" name="raw" maxLength={500} required />
       </div></Form>
     </Panel>}
-    <Panel title="Score review">
+    <Panel title="Score review" fullscreen>
       <p className="ecc-muted">Championship cap · {data.event.points_cap} points per team</p>
       {data.scores.length ? <ul className="ecc-roster">{data.scores.map(score => <li className="ecc-score-row" key={score.game + ':' + score.team}>
         <div><h3>{data.games.find(game => game.id === score.game)?.name ?? score.game}</h3>
@@ -116,7 +116,7 @@ export function ScoreReview({ score, save, pointsCap }: { score: Score; save: Sa
 
 export function Leaderboard({ data, save }: { data: Snapshot; save: Save }) {
   const hasScores = data.scores.some(score => score.status === 'approved');
-  return <Panel title="Championship standings" actions={(isLead(data.role) || data.role === 'technical') &&
+  return <Panel title="Championship standings" fullscreen actions={(isLead(data.role) || data.role === 'technical') &&
     <button className="ecc-primary" onClick={() => void save('display', { command: 'leaderboard' })}>Publish to display</button>}>
     <p className="ecc-muted">Approved scores · {data.event.points_cap} points maximum</p>
     <ol className="ecc-ranking">{standings(data.teams, data.scores).map(team => <li key={team.number}>

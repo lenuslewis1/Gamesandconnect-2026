@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { ArrowDown, ArrowUp, CirclePlay, Clock3 } from 'lucide-react';
 import { useNow } from './api';
+import { FullscreenButton } from './FullscreenButton';
 import { displayPath, duration, isLead, programme, remaining, statusLabels, time, timeInput, type Activity, type Save, type Snapshot } from './model';
 import { Empty, Field, Form, NoteField, Panel, TextField } from './ui';
 
@@ -10,7 +12,7 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
   const [first, ...rest] = data.activities;
   return <>
     <LiveControl data={data} />
-    <Panel title="Run of show" actions={lead && <button className="ecc-primary" disabled={!!active || !next} onClick={() => void save('activity', { command: 'next' })}><CirclePlay size={17} /> Start next</button>}>
+    <Panel title="Run of show" fullscreen actions={lead && <button className="ecc-primary" disabled={!!active || !next} onClick={() => void save('activity', { command: 'next' })}><CirclePlay size={17} /> Start next</button>}>
       <p className="ecc-muted">All scheduled times use {data.event.time_zone}.</p>
       {first ? <ol className="ecc-schedule">{[first, ...rest].map(activity => {
         const scheduled = activity.scheduled_start === activity.scheduled_end
@@ -81,6 +83,7 @@ export function StaffSelect({ staff, value }: { staff: Snapshot['staff']; value?
 }
 
 export function LiveControl({ data }: { data: Snapshot }) {
+  const target = useRef<HTMLElement>(null);
   const now = useNow();
   const { active, next, progress } = programme(data.activities);
   const zone = data.event.time_zone;
@@ -89,8 +92,11 @@ export function LiveControl({ data }: { data: Snapshot }) {
   const minutesLate = Math.floor(Math.max(startDelay, nextDelay) / 60000);
   const closingSeconds = Math.max(0, Math.ceil((Date.parse(data.event.closes_at) - now) / 1000));
   const facilitator = data.staff.find(member => member.user_id === (active?.facilitator ?? next?.facilitator))?.name;
-  return <section className="ecc-live">
-    <div className="ecc-live-top"><h2><Clock3 size={20} /> Live event control</h2><span className="ecc-live-state">{active ? statusLabels[active.status] : 'Standing by'}</span></div>
+  return <section className="ecc-live ecc-activity-fullscreen" aria-label="Live event control" ref={target}>
+    <div className="ecc-live-top"><h2><Clock3 size={20} /> Live event control</h2><div className="ecc-actions">
+      <span className="ecc-live-state">{active ? statusLabels[active.status] : 'Standing by'}</span>
+      <FullscreenButton target={target} name="Live event control" />
+    </div></div>
     <div className="ecc-live-body">
       <div><span className="ecc-live-label">Current activity</span><h3>{active?.title ?? 'No active activity'}</h3><p>{facilitator ? 'Facilitator · ' + facilitator : 'Facilitator unassigned'}</p></div>
       <div><span className="ecc-live-label">Time remaining</span><strong className="ecc-timer">{active ? duration(remaining(active, now)) : '—'}</strong></div>

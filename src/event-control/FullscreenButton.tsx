@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react';
 import { Expand, Minimize } from 'lucide-react';
 
-export function FullscreenButton({ target }: { target: RefObject<HTMLElement> }) {
+export function FullscreenButton({ target, name }: { target: RefObject<HTMLElement>; name?: string }) {
   const [active, setActive] = useState(false);
 
   useEffect(() => {
@@ -43,7 +43,8 @@ export function FullscreenButton({ target }: { target: RefObject<HTMLElement> })
   }
 
   const label = active ? 'Exit fullscreen' : 'Fullscreen';
-  return <button type="button" className="ecc-fullscreen-button" onClick={() => void toggle()} aria-label={label} title={label}>
+  const controlLabel = name ? `${label} · ${name}` : label;
+  return <button type="button" className="ecc-fullscreen-button" onClick={() => void toggle()} aria-label={controlLabel} title={controlLabel}>
     {active ? <Minimize size={17} /> : <Expand size={17} />}<span>{label}</span>
   </button>;
 }

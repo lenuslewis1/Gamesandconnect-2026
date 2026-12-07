@@ -13,7 +13,7 @@ type Change = { operation: 'publish_round'; teams: number[]; revision: number }
 
 export function FixtureBallot({ data }: { data: Snapshot }) {
   const [gameId, setGame] = useState(() => data.games.find(game => game.id === 'tug')?.id ?? data.games[0]?.id ?? '');
-  return <Panel title="Team ballot">
+  return <Panel title="Team ballot" fullscreen>
     {data.games.length ? <>
       <Field label="Game"><select value={gameId} onChange={event => setGame(event.target.value)}>
         {data.games.map(game => <option value={game.id} key={game.id}>{game.name}</option>)}

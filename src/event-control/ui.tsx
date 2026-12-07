@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { createContext, useContext, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { FullscreenButton } from './FullscreenButton';
 import type { Team } from './model';
 
 export function EventBrand({ compact = false, subtitle }: { compact?: boolean; subtitle?: string }) {
@@ -9,8 +10,21 @@ export function EventBrand({ compact = false, subtitle }: { compact?: boolean; s
   </div>;
 }
 
-export function Panel({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
-  return <section className="ecc-panel"><header className="ecc-panel-heading"><h2>{title}</h2>{actions}</header>{children}</section>;
+export const PanelNotice = createContext<ReactNode>(null);
+
+export function Panel({ title, children, actions, fullscreen = false }: {
+  title: string; children: ReactNode; actions?: ReactNode; fullscreen?: boolean;
+}) {
+  const heading = useId();
+  const target = useRef<HTMLElement>(null);
+  const notice = useContext(PanelNotice);
+  return <section ref={target} aria-labelledby={fullscreen ? heading : undefined} className={'ecc-panel' + (fullscreen ? ' ecc-activity-fullscreen' : '')}>
+    <header className="ecc-panel-heading"><h2 id={heading}>{title}</h2>{actions}
+      {fullscreen && <FullscreenButton target={target} name={title} />}
+    </header>
+    {fullscreen && notice && <div className="ecc-panel-notice">{notice}</div>}
+    {children}
+  </section>;
 }
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="ecc-empty">{children}</p>;

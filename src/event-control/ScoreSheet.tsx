@@ -34,7 +34,7 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
     editor.current?.focus();
   }, [selected]);
 
-  return <Panel title="Score sheet">
+  return <Panel title="Score sheet" fullscreen>
     <p className="ecc-muted">Approved championship points · {data.event.points_cap} maximum per team</p>
     {!games.length || !data.teams.length ? <Empty>Add games and teams to start scoring.</Empty> : <>
       <div className="ecc-score-grid" role="region" aria-label="Team scores by game" tabIndex={0}>

@@ -50,7 +50,7 @@ export function Dashboard({ data, save, userId, go, liveRoster = false }: { data
           <li><UsersRound size={19}/><div><strong>Staff ready</strong><span>{data.staff.length} assigned staff</span></div><b>{data.staff.filter(member => member.ready).length} / {data.staff.length}</b></li>
         </ul>
       </Panel>
-      <Panel title="Championship points"><Bars values={ranks.map(team => [team.name, team.points])} total={data.event.points_cap} /></Panel>
+      <Panel title="Championship points" fullscreen><Bars values={ranks.map(team => [team.name, team.points])} total={data.event.points_cap} /></Panel>
       {lead && <>
         <Panel title={liveRoster ? 'Sample registrations by organisation' : 'Registrations by organisation'}><Bars values={counts(data.people.filter(person => !person.walk_in).map(person => person.organisation))} /></Panel>
         <Panel title={liveRoster ? 'Sample registrations by department' : checkInEnabled ? 'Attendance by department' : 'Registrations by department'}>
@@ -78,7 +78,7 @@ export function OperationsList({ data, save, kind }: { data: Snapshot; save: Sav
     || (data.role === 'technical' && ['equipment','quiz'].includes(kind))
     || (data.role === 'judge' && kind === 'fixtures');
   const items = data.items.filter(item => item.kind === kind);
-  return <Panel title={config.title}>
+  return <Panel title={config.title} fullscreen={kind === 'quiz' || kind === 'awards'}>
     {items.length ? <ul className="ecc-roster">{items.map(item => <li key={item.id} className="ecc-item">
       {editable && <input type="checkbox" aria-label={config.status + ' · ' + item.title} checked={item.done} onChange={event =>
         void save('item', { ...item, done: event.target.checked })} />}

@@ -89,7 +89,8 @@
 .ecc-stat small { color:var(--ecc-muted); font-size:.73rem; display:block; }
 .ecc-live { background:var(--ecc-forest); color:white; border-radius:14px; padding:1.25rem 1.35rem; }
 .ecc-live-top,.ecc-live-top h2 { display:flex; justify-content:space-between; align-items:center; gap:.6rem; }
-.ecc-live-top svg { color:var(--ecc-lime); }
+.ecc-live-top { flex-wrap:wrap; }
+.ecc-live-top h2 svg { color:var(--ecc-lime); }
 .ecc-live-state { border:1px solid #678971; background:#234d3a; border-radius:20px; color:#eef6eb; padding:.23rem .64rem; font-size:.76rem; white-space:nowrap; }
 .ecc-live-body { display:grid; grid-template-columns:1fr minmax(150px,auto); gap:1rem; align-items:end; padding:1.45rem 0 1.2rem; }
 .ecc-live-label { display:block; color:#c4d5c9; font-size:.79rem; margin-bottom:.2rem; }
@@ -197,14 +198,13 @@
 .ecc-charades-select { margin-bottom: 1rem; }
 .ecc-charades-stage { min-height: 21rem; padding: clamp(1rem, 3vw, 2rem); border-radius: 1rem; display: grid; grid-template-rows: auto 1fr auto; gap: 1rem; background: #102d23; color: #fff; }
 .ecc-charades-stage header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.ecc-charades-stage header span, .ecc-charades-word small { color: #d5e8d7; }
+.ecc-charades-stage header > span, .ecc-charades-score span, .ecc-charades-word small { color: #d5e8d7; }
 .ecc-charades-score { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; font-weight: 700; }
 .ecc-charades-score [role=timer] { color: #d9ef38; font-size: clamp(1.3rem, 3vw, 2.2rem); font-variant-numeric: tabular-nums; }
 .ecc-charades-word { align-self: center; text-align: center; padding-block: 1rem; }
 .ecc-charades-word h3 { font-size: clamp(2.75rem, 8vw, 7.5rem); line-height: 1; overflow-wrap: anywhere; text-wrap: balance; margin-block: .35em 0; }
 .ecc-charades-stage .ecc-actions { justify-content: center; }
-.ecc-charades-stage:fullscreen { display: grid; width: 100%; height: 100%; border-radius: 0; overflow: auto; }
-.ecc-charades-stage:fullscreen .ecc-charades-word h3 { font-size: clamp(3rem, 12vw, 12rem); }
+.ecc-charades-stage:is(:fullscreen, [data-ecc-expanded]) .ecc-charades-word h3 { font-size: clamp(3rem, 12vw, 12rem); }
 .ecc-charades-result { text-align:center; }
 .ecc-charades-result .ecc-actions { margin-top:.6rem; }
 .ecc-charades-picker { width:min(26rem, calc(100% - 2rem)); padding:1.35rem; color:var(--ecc-ink); background:var(--ecc-white); border:1px solid var(--ecc-line); border-radius:1rem; }
@@ -217,9 +217,18 @@
 .ecc-ballot-matches > li::marker { font-variant-numeric: tabular-nums; font-weight: 650; }
 .ecc-ballot-pair { display: flex; align-items: center; gap: .45rem .7rem; flex-wrap: wrap; font-weight: 650; }
 .ecc-ballot-matches .ecc-actions { margin-top: .4rem; }
-.ecc:fullscreen, .ecc[data-ecc-expanded] { width: 100%; height: 100%; overflow: auto; }
-.ecc[data-ecc-expanded] { position: fixed; inset: 0; z-index: 100; }
-.ecc:fullscreen .ecc-topbar, .ecc[data-ecc-expanded] .ecc-topbar { position: sticky; top: 0; z-index: 8; }
+.ecc:fullscreen, .ecc-activity-fullscreen:fullscreen, .ecc [data-ecc-expanded], .ecc[data-ecc-expanded] { width:100%; height:100%; overflow:auto; }
+.ecc [data-ecc-expanded], .ecc[data-ecc-expanded] { position:fixed; inset:0; z-index:100; }
+.ecc-activity-fullscreen > .ecc-panel-heading h2 { margin-inline-end:auto; }
+.ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) { border:0; border-radius:0; overscroll-behavior:contain; }
+.ecc-panel.ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) { padding:0 clamp(1rem, 4vw, 3rem) 2rem; }
+.ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) > .ecc-panel-heading { position:sticky; top:0; z-index:3; padding-block:1rem; background:var(--ecc-white); border-bottom:1px solid var(--ecc-line); }
+.ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) > .ecc-panel-heading h2 { font-size:clamp(1.3rem, 3vw, 2.25rem); }
+.ecc-panel-notice { display:none; }
+.ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) > .ecc-panel-notice { display:block; margin-bottom:.8rem; }
+.ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-pair,
+.ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) .ecc-ranking .ecc-team-name { font-size:clamp(1.1rem, 2.4vw, 1.75rem); }
+.ecc-live:is(:fullscreen, [data-ecc-expanded]) { padding:clamp(1rem, 4vw, 3rem); }
 .ecc-fullscreen-button { white-space: nowrap; }
 .ecc-score-grid { max-width: 100%; overflow: auto; border: 1px solid #d8e1d9; border-radius: .5rem; margin-top: .7rem; }
 .ecc-score-grid table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: .875rem; }
