@@ -7,7 +7,8 @@ import { isAllowedAdminEmail } from '@/lib/adminAccess';
 import { supabase } from '@/lib/supabase';
 import KeyRootsRegistrations from '@/pages/admin/KeyRootsRegistrations';
 import { saveEvent, useEventData } from './api';
-import { Games, Leaderboard, Scoring } from './Games';
+import { Leaderboard, Scoring } from './Games';
+import { GameWorkspace } from './GameWorkspace';
 import { CharadesPlayer } from './CharadesPlayer';
 import { FixtureBallot } from './FixtureBallot';
 import { liveRootsPreview, RegistrationCountSource } from './LiveRegistrationCount';
@@ -40,7 +41,7 @@ const modules = [
 const access: Partial<Record<Role, string[]>> = {
   facilitator: ['dashboard','teams','games','charades','fixtures','scoring','leaderboard','programme','facilitators','equipment','display'],
   judge: ['dashboard','games','fixtures','scoring','leaderboard','programme','awards','display'],
-  technical: ['dashboard','quiz','leaderboard','programme','facilitators','equipment','display'],
+  technical: ['dashboard','games','quiz','leaderboard','programme','facilitators','equipment','display'],
   check_in: ['check-in','participants','teams'],
 };
 const groups = [...new Set(modules.map(module => module.group))];
@@ -291,7 +292,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
           {module.key === 'participants' && <Participants data={data} save={save} />}
           {module.key === 'check-in' && <Participants data={data} save={save} checkIn />}
           {module.key === 'teams' && <Teams data={data} save={save} />}
-          {module.key === 'games' && <Games data={data} save={save} userId={userId} />}
+          {module.key === 'games' && <GameWorkspace data={data} save={save} userId={userId} onSelect={() => setNotice(null)} />}
           {module.key === 'scoring' && <Scoring data={data} save={save} userId={userId} />}
           {module.key === 'leaderboard' && <Leaderboard data={data} save={save} />}
           {module.key === 'programme' && <Programme data={data} save={save} />}

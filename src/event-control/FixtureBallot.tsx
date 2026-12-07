@@ -11,15 +11,16 @@ type Preview = { revision: number; teams: number[]; ready: boolean };
 type Change = { operation: 'publish_round'; teams: number[]; revision: number }
   | { operation: 'record_winner'; match: number; winner: number; revision: number };
 
-export function FixtureBallot({ data }: { data: Snapshot }) {
+export function FixtureBallot({ data, fixedGame }: { data: Snapshot; fixedGame?: string }) {
   const [gameId, setGame] = useState(() => data.games.find(game => game.id === 'tug')?.id ?? data.games[0]?.id ?? '');
+  const selectedGame = fixedGame ?? gameId;
   return <Panel title="Team ballot" className="ecc-fixture-panel" fullscreen>
     {data.games.length ? <div className="ecc-fixture-body">
-      <Field label="Game"><select value={gameId} onChange={event => setGame(event.target.value)}>
+      {!fixedGame && <Field label="Game"><select value={gameId} onChange={event => setGame(event.target.value)}>
         {data.games.map(game => <option value={game.id} key={game.id}>{game.name}</option>)}
-      </select></Field>
+      </select></Field>}
       <div className="ecc-fixture-viewport">
-        {gameId && <GameBallot key={gameId} data={data} gameId={gameId} />}
+        {selectedGame && <GameBallot key={selectedGame} data={data} gameId={selectedGame} />}
       </div>
     </div> : <Empty>Add a game before drawing matchups.</Empty>}
   </Panel>;

@@ -3,17 +3,11 @@ import { isLead, rootEvent, rootsResultHint, standings, teamFor, type Game, type
 import { Empty, Field, Form, NoteField, Panel, TeamName, TextField } from './ui';
 import { StaffSelect } from './Programme';
 
-export function Games({ data, save, userId }: { data: Snapshot; save: Save; userId: string }) {
-  const [gameId, setGame] = useState(data.games[0]?.id ?? '');
-  const game = data.games.find(row => row.id === gameId);
+export function GameManagement({ data, save, userId, game }: { data: Snapshot; save: Save; userId: string; game?: Game }) {
   const lead = isLead(data.role);
   return <>
-    <Panel title="Game management" actions={lead && <details><summary>Add a game</summary><GameForm data={data} save={save} /></details>}>
-      <nav className="ecc-games-nav" aria-label="Select game">
-        {data.games.map(row => <button key={row.id} className={gameId === row.id ? 'ecc-primary' : ''} aria-pressed={gameId === row.id} onClick={() => setGame(row.id)}>{row.name}</button>)}
-      </nav>
-    </Panel>
-    {game && <Panel title={game.name} key={game.id} fullscreen>
+    <Panel title="Game setup" actions={lead && <details><summary>Add a game</summary><GameForm data={data} save={save} /></details>}>
+      {game && <details><summary>Rules, equipment and representatives</summary>
       <dl className="ecc-definition">
         <div><dt>Description</dt><dd>{game.description || 'Awaiting game brief'}</dd></div>
         <div><dt>Objectives</dt><dd>{game.objectives || 'Awaiting game brief'}</dd></div>
@@ -53,7 +47,8 @@ export function Games({ data, save, userId }: { data: Snapshot; save: Save; user
           </div>}
         </li>;
       })}</ul>
-    </Panel>}
+      </details>}
+    </Panel>
   </>;
 }
 
