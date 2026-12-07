@@ -1,32 +1,37 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Shuffle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Shuffle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { isLead, teamFor, type Snapshot } from './model';
 import { Empty, Field, Panel, TeamName } from './ui';
 
 type Pairing = { first: number; second: number | null; winner: number | null };
 type Ballot = { revision: number; rounds: Pairing[][] };
-type Preview = { revision: number; teams: number[] };
+type Preview = { revision: number; teams: number[]; ready: boolean };
 type Change = { operation: 'publish_round'; teams: number[]; revision: number }
   | { operation: 'record_winner'; match: number; winner: number; revision: number };
 
 export function FixtureBallot({ data }: { data: Snapshot }) {
   const [gameId, setGame] = useState(() => data.games.find(game => game.id === 'tug')?.id ?? data.games[0]?.id ?? '');
-  return <Panel title="Team ballot" fullscreen>
-    {data.games.length ? <>
+  return <Panel title="Team ballot" className="ecc-fixture-panel" fullscreen>
+    {data.games.length ? <div className="ecc-fixture-body">
       <Field label="Game"><select value={gameId} onChange={event => setGame(event.target.value)}>
         {data.games.map(game => <option value={game.id} key={game.id}>{game.name}</option>)}
       </select></Field>
-      {gameId && <GameBallot key={gameId} data={data} gameId={gameId} />}
-    </> : <Empty>Add a game before drawing matchups.</Empty>}
+      <div className="ecc-fixture-viewport">
+        {gameId && <GameBallot key={gameId} data={data} gameId={gameId} />}
+      </div>
+    </div> : <Empty>Add a game before drawing matchups.</Empty>}
   </Panel>;
 }
+
+const roundTitle = (pairs: Pairing[], index: number) => pairs.length === 1 ? 'Final' : `Round ${index + 1}`;
 
 function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
   const client = useQueryClient();
   const key = ['event-fixture-ballot', data.event.id, gameId];
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [pastRound, setPastRound] = useState<number | null>(null);
   const canDraw = isLead(data.role) || data.role === 'judge';
   const event_key = data.event.id;
   const game_key = gameId;
@@ -51,18 +56,30 @@ function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
     },
     onError: () => void ballot.refetch(),
   });
+  const currentPreview = preview?.revision === ballot.data?.revision ? preview : null;
+  useEffect(() => {
+    if (!currentPreview || currentPreview.ready) return;
+    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 1800;
+    const timer = window.setTimeout(() => setPreview({ ...currentPreview, ready: true }), delay);
+    return () => window.clearTimeout(timer);
+  }, [currentPreview]);
+
   if (ballot.isPending) return <p role="status">Loading fixtures…</p>;
   if (!ballot.data) return <div className="ecc-actions"><p role="alert">Couldn’t load the fixture draw.</p>
     <button onClick={() => void ballot.refetch()}>Try again</button></div>;
 
   const { rounds, revision } = ballot.data;
-  const latest = rounds.at(-1);
+  const latestIndex = rounds.length - 1;
+  const roundIndex = pastRound ?? latestIndex;
+  const active = roundIndex === latestIndex;
+  const latest = rounds[latestIndex];
+  const visibleRound = rounds[roundIndex];
   const eligible = latest
     ? latest.flatMap(pair => pair.winner === null ? [] : [pair.winner])
     : data.teams.map(team => team.number);
   const waiting = latest?.some(pair => pair.winner === null);
   const champion = latest?.length === 1 ? latest[0].winner : null;
-  const currentPreview = preview?.revision === revision ? preview : null;
+  const drawTitle = eligible.length === 2 ? 'Final' : `Round ${rounds.length + 1}`;
 
   function draw() {
     const shuffled = [...eligible];
@@ -70,41 +87,49 @@ function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
       const swap = Math.floor(Math.random() * (position + 1));
       [shuffled[position], shuffled[swap]] = [shuffled[swap], shuffled[position]];
     }
-    setPreview({ revision, teams: shuffled });
+    setPreview({ revision, teams: shuffled, ready: false });
     change.reset();
   }
 
   return <div className="ecc-ballot">
-    {champion != null && <p className="ecc-ballot-champion">Winner: <TeamName team={teamFor(data.teams, champion)} /></p>}
-    {rounds.map((pairs, index) => {
-      const active = index === rounds.length - 1;
-      const title = pairs.length === 1 ? 'Final' : 'Round ' + (index + 1);
-      return <section key={index} className="ecc-ballot-round">
-        <h3>{title}</h3>
-        <Pairings pairs={pairs} data={data} selectWinner={active && canDraw ? (match, winner) => {
-          if (!change.isPending) change.mutate({ operation: 'record_winner', revision, match, winner });
-        } : undefined} disabled={change.isPending} />
-      </section>;
-    })}
-    {canDraw && !waiting && eligible.length >= 2 && <div className="ecc-actions">
-      <button className="ecc-primary" disabled={change.isPending} onClick={draw}><Shuffle size={17} />
-        {currentPreview ? 'Redraw preview' : !latest ? 'Draw opening matchups' : eligible.length === 2 ? 'Draw final' : 'Draw next round'}
-      </button>
+    {currentPreview && !currentPreview.ready && <div className="ecc-ballot-loader" role="status">
+      <span className="ecc-ballot-spinner" aria-hidden="true"><Shuffle size={32} /></span>
+      <p>Drawing {drawTitle} matchups…</p>
     </div>}
-    {canDraw && waiting && <p className="ecc-muted">Record a winner for every match to draw the next round.</p>}
-    {!rounds.length && (!canDraw || eligible.length < 2) &&
-      <Empty>{eligible.length < 2 ? 'Add at least two teams to draw matchups.' : 'The opening matchups haven’t been drawn yet.'}</Empty>}
-    {currentPreview && <section className="ecc-ballot-round" aria-label="Draw preview">
-      <h3>Draw preview</h3>
+    {currentPreview?.ready && <section className="ecc-ballot-round ecc-ballot-reveal" aria-label="Draw preview">
+      <h3>{drawTitle} draw preview</h3>
       <Pairings data={data} pairs={currentPreview.teams.flatMap((first, index, order) => index % 2 ? [] : [{
         first, second: order[index + 1] ?? null, winner: null,
       }])} />
       <div className="ecc-actions">
         <button className="ecc-primary" disabled={change.isPending} onClick={() =>
-          change.mutate({ operation: 'publish_round', revision, teams: currentPreview.teams })}>Save matchups</button>
+          change.mutate({ operation: 'publish_round', revision, teams: currentPreview.teams })}>{change.isPending ? 'Saving…' : 'Save matchups'}</button>
+        <button disabled={change.isPending} onClick={draw}><Shuffle size={17} /> Redraw preview</button>
         <button disabled={change.isPending} onClick={() => setPreview(null)}>Discard preview</button>
       </div>
     </section>}
+    {!currentPreview && <>
+      {active && champion != null && <p className="ecc-ballot-champion">Winner: <TeamName team={teamFor(data.teams, champion)} /></p>}
+      {visibleRound && <section key={roundIndex} className="ecc-ballot-round ecc-ballot-reveal" aria-label={roundTitle(visibleRound, roundIndex)}>
+        <h3>{roundTitle(visibleRound, roundIndex)}</h3>
+        <Pairings pairs={visibleRound} data={data} selectWinner={active && canDraw ? (match, winner) => {
+          if (!change.isPending) change.mutate({ operation: 'record_winner', revision, match, winner });
+        } : undefined} disabled={change.isPending} />
+      </section>}
+      {active && canDraw && !waiting && eligible.length >= 2 && <div className="ecc-actions ecc-ballot-draw">
+        <button className="ecc-primary" disabled={change.isPending} onClick={draw}><Shuffle size={17} />
+          {!latest ? 'Draw opening matchups' : eligible.length === 2 ? 'Draw final' : 'Draw next round'}
+        </button>
+      </div>}
+      {active && canDraw && waiting && <p className="ecc-muted ecc-ballot-guidance">Record a winner for every match to draw the next round.</p>}
+      {!rounds.length && (!canDraw || eligible.length < 2) &&
+        <Empty>{eligible.length < 2 ? 'Add at least two teams to draw matchups.' : 'The opening matchups haven’t been drawn yet.'}</Empty>}
+      {rounds.length > 1 && <nav className="ecc-ballot-navigation" aria-label="Fixture rounds">
+        <button disabled={roundIndex <= 0 || change.isPending} onClick={() => setPastRound(roundIndex - 1)}><ChevronLeft size={17} /> Previous round</button>
+        <span className="ecc-muted" aria-live="polite">{roundIndex + 1} of {rounds.length}</span>
+        <button disabled={active || change.isPending} onClick={() => setPastRound(roundIndex + 1 === latestIndex ? null : roundIndex + 1)}>Next round <ChevronRight size={17} /></button>
+      </nav>}
+    </>}
     {change.isError && <p className="ecc-feedback ecc-feedback-error" role="alert">{
       'message' in change.error ? change.error.message : 'Couldn’t save the fixtures.'
     }</p>}

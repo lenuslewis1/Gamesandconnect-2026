@@ -12,13 +12,14 @@ export function EventBrand({ compact = false, subtitle }: { compact?: boolean; s
 
 export const PanelNotice = createContext<ReactNode>(null);
 
-export function Panel({ title, children, actions, fullscreen = false }: {
-  title: string; children: ReactNode; actions?: ReactNode; fullscreen?: boolean;
+export function Panel({ title, children, actions, fullscreen = false, className = '' }: {
+  title: string; children: ReactNode; actions?: ReactNode; fullscreen?: boolean; className?: string;
 }) {
   const heading = useId();
   const target = useRef<HTMLElement>(null);
   const notice = useContext(PanelNotice);
-  return <section ref={target} aria-labelledby={fullscreen ? heading : undefined} className={'ecc-panel' + (fullscreen ? ' ecc-activity-fullscreen' : '')}>
+  return <section ref={target} aria-labelledby={fullscreen ? heading : undefined}
+    className={['ecc-panel', fullscreen && 'ecc-activity-fullscreen', className].filter(Boolean).join(' ')}>
     <header className="ecc-panel-heading"><h2 id={heading}>{title}</h2>{actions}
       {fullscreen && <FullscreenButton target={target} name={title} />}
     </header>

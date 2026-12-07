@@ -217,6 +217,16 @@
 .ecc-ballot-matches > li::marker { font-variant-numeric: tabular-nums; font-weight: 650; }
 .ecc-ballot-pair { display: flex; align-items: center; gap: .45rem .7rem; flex-wrap: wrap; font-weight: 650; }
 .ecc-ballot-matches .ecc-actions { margin-top: .4rem; }
+.ecc-ballot-navigation { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.65rem; }
+.ecc-ballot-loader { display:grid; justify-items:center; align-content:center; gap:1rem; min-height:12rem; color:var(--ecc-forest); font-weight:650; }
+.ecc-ballot-spinner { position:relative; display:grid; place-items:center; width:5.25rem; aspect-ratio:1; border-radius:50%; background:var(--ecc-soft); }
+.ecc-ballot-spinner::after { content:""; position:absolute; inset:0; border-radius:inherit; border:4px solid #dce8d9; border-top-color:var(--ecc-forest); border-right-color:var(--ecc-lime); animation:ecc-ballot-spin .8s linear infinite; }
+.ecc-ballot-reveal { animation:ecc-ballot-reveal .3s ease-out both; }
+@keyframes ecc-ballot-spin { to { transform:rotate(1turn); } }
+@keyframes ecc-ballot-reveal { from { opacity:.3; transform:translateY(.55rem); } to { opacity:1; transform:none; } }
+@media (prefers-reduced-motion:reduce) {
+  .ecc-ballot-spinner::after, .ecc-ballot-reveal { animation:none; }
+}
 .ecc:fullscreen, .ecc-activity-fullscreen:fullscreen, .ecc [data-ecc-expanded], .ecc[data-ecc-expanded] { width:100%; height:100%; overflow:auto; }
 .ecc [data-ecc-expanded], .ecc[data-ecc-expanded] { position:fixed; inset:0; z-index:100; }
 .ecc-activity-fullscreen > .ecc-panel-heading h2 { margin-inline-end:auto; }
@@ -224,6 +234,22 @@
 .ecc-panel.ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) { padding:0 clamp(1rem, 4vw, 3rem) 2rem; }
 .ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) > .ecc-panel-heading { position:sticky; top:0; z-index:3; padding-block:1rem; background:var(--ecc-white); border-bottom:1px solid var(--ecc-line); }
 .ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) > .ecc-panel-heading h2 { font-size:clamp(1.3rem, 3vw, 2.25rem); }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) { display:flex; flex-direction:column; background:var(--ecc-paper); }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) > .ecc-panel-heading { background:var(--ecc-paper); }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-fixture-body { display:flex; flex-direction:column; flex:1; }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-fixture-body > .ecc-field { width:min(100%, 24rem); margin-inline:auto; }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-fixture-viewport { display:flex; flex:1; flex-direction:column; align-items:center; padding-block:1rem; }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-fixture-viewport > * { margin-block:auto; }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot { width:min(100%, 75rem); }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-round { padding:clamp(.7rem, 2vw, 1.6rem); background:none; }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-round h3 { margin-bottom:.85rem; text-align:center; font-size:clamp(1.55rem, 4vw, 3.75rem); }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-matches { grid-template-columns:repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap:.75rem 1.1rem; padding-left:0; }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-matches > li { list-style-position:inside; padding:clamp(.6rem, 1.5vw, 1.15rem); border:1px solid var(--ecc-line); border-radius:.75rem; background:var(--ecc-white); }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-champion,
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-guidance { text-align:center; }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-draw,
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-round > .ecc-actions { justify-content:center; }
+.ecc-fixture-panel:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-loader { font-size:clamp(1.15rem, 3vw, 2rem); }
 .ecc-panel-notice { display:none; }
 .ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) > .ecc-panel-notice { display:block; margin-bottom:.8rem; }
 .ecc-activity-fullscreen:is(:fullscreen, [data-ecc-expanded]) .ecc-ballot-pair,
