@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { ArrowDown, ArrowUp, CirclePlay, Clock3 } from 'lucide-react';
 import { useNow } from './api';
 import { FullscreenButton } from './FullscreenButton';
-import { displayPath, duration, isLead, programme, remaining, statusLabels, time, timeInput, type Activity, type Save, type Snapshot } from './model';
+import { displayPath, duration, isLead, programme, remaining, rootsResultHint, statusLabels, time, timeInput, type Activity, type Save, type Snapshot } from './model';
 import { Empty, Field, Form, NoteField, Panel, TextField } from './ui';
 
 export function Programme({ data, save }: { data: Snapshot; save: Save }) {
@@ -20,6 +20,7 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
           : time(activity.scheduled_start, data.event.time_zone) + ' – ' + time(activity.scheduled_end, data.event.time_zone);
         const awaiting = ['upcoming', 'preparing', 'ready'].includes(activity.status);
         const running = activity.status === 'in_progress' || activity.status === 'paused';
+        const autoScored = activity.game && rootsResultHint(data.event.id,activity.game);
         const action = (command: string) => void save('activity', { id: activity.id, command });
         const name = data.staff.find(member => member.user_id === activity.facilitator)?.name;
         return <li key={activity.id} data-active={running}><details>
@@ -35,6 +36,9 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
               <div><dt>Instructions</dt><dd>{activity.instructions || 'Unspecified'}</dd></div>
               {activity.notes && <div><dt>Internal notes</dt><dd>{activity.notes}</dd></div>}
             </dl>
+            {autoScored && (running || activity.status === 'completed') && <p className="ecc-muted">{activity.status === 'completed'
+              ? 'Points are awarded when the required results and tie-breaks are recorded.'
+              : 'Complete the game to award championship points from the score sheet.'}</p>}
             <div className="ecc-actions">
               {lead && awaiting && <>
                 <button className="ecc-primary" disabled={!!active} onClick={() => action('start')}>Start</button>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isLead, standings, teamFor, type Game, type Save, type Score, type Snapshot } from './model';
+import { isLead, rootEvent, rootsResultHint, standings, teamFor, type Game, type Save, type Score, type Snapshot } from './model';
 import { Empty, Field, Form, NoteField, Panel, TeamName, TextField } from './ui';
 import { StaffSelect } from './Programme';
 
@@ -77,18 +77,26 @@ function GameForm({ game, data, save }: { game?: Game; data: Snapshot; save: Sav
 export function Scoring({ data, save, userId }: { data: Snapshot; save: Save; userId: string }) {
   const reviewer = isLead(data.role) || data.role === 'judge';
   const allowedGames = data.games.filter(game => canSubmitGameScore(data, game, userId));
+  const [gameId, setGameId] = useState('');
+  const resultHint = rootsResultHint(data.event.id,gameId);
   return <>
     {allowedGames.length > 0 && <Panel title="Submit raw result" fullscreen>
-      <Form label="Submit for review" reset onSave={values => save('submit_score', values)}><div className="ecc-field-grid">
-        <Field label="Game"><select name="game" required defaultValue=""><option value="" disabled>Select game</option>
+      <Form label={resultHint ? 'Save result' : 'Submit for review'} reset onSave={async values => {
+        const saved = await save('submit_score', values);
+        if (saved) setGameId('');
+        return saved;
+      }}><div className="ecc-field-grid">
+        <Field label="Game"><select name="game" required value={gameId} onChange={event => setGameId(event.target.value)}><option value="" disabled>Select game</option>
           {allowedGames.map(game => <option key={game.id} value={game.id}>{game.name}</option>)}</select></Field>
         <Field label="Team"><select name="team" required defaultValue=""><option value="" disabled>Select team</option>
           {data.teams.map(team => <option key={team.number} value={team.number}>{team.name}</option>)}</select></Field>
         <NoteField label="Raw result" name="raw" maxLength={500} required />
       </div></Form>
+      {resultHint && <p className="ecc-muted">{resultHint}</p>}
     </Panel>}
     <Panel title="Score review" fullscreen>
       <p className="ecc-muted">Championship cap · {data.event.points_cap} points per team</p>
+      {data.event.id === rootEvent && <p className="ecc-muted">Completing a game awards points from the recorded results. Resolve missing results or ties in the score sheet.</p>}
       {data.scores.length ? <ul className="ecc-roster">{data.scores.map(score => <li className="ecc-score-row" key={score.game + ':' + score.team}>
         <div><h3>{data.games.find(game => game.id === score.game)?.name ?? score.game}</h3>
           <TeamName team={teamFor(data.teams, score.team)} /><p>{score.raw}</p>{score.note && <p className="ecc-muted">{score.note}</p>}</div>

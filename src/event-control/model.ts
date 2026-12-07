@@ -3,6 +3,23 @@ export const usesCheckIn = (eventId: string) => eventId !== rootEvent;
 export const controlPath = '/event-control';
 export const displayPath = '/event-display';
 
+const rootsGameResults: Readonly<Record<string,string>> = {
+  chants: 'Enter the judges’ points from 0 to 10.',
+  jenga: 'Enter the number of successful moves.',
+  limbo: 'Enter the team’s combined successful rounds.',
+  charades: 'Enter the number of correct guesses. The Charades player saves this automatically when a scored round ends.',
+  kahoot: 'Enter the team’s final quiz score.',
+  fitness: 'Enter push-up, plank and squat ranks as 2 + 4 + 1, or enter their combined rank total. Lower totals place higher.',
+  tug: 'Enter the team’s official finishing place after the knockout, from 1 to 10.',
+  reaction: 'Enter the team’s combined survival score.',
+};
+
+export function rootsResultHint(eventId: string, gameId: string) {
+  if (eventId !== rootEvent || !Object.hasOwn(rootsGameResults,gameId)) return null;
+  return rootsGameResults[gameId] + (gameId === 'chants' || gameId === 'tug' ? '' :
+    ' For tied results, add a slash and the tie-break order, such as 12 / 1 for first in the tie.');
+}
+
 export type Role = 'super_admin' | 'event_lead' | 'facilitator' | 'judge' | 'technical' | 'check_in' | 'viewer';
 export const roleLabels: Record<Role, string> = {
   super_admin: 'Super Admin', event_lead: 'Event Lead', facilitator: 'Facilitator',

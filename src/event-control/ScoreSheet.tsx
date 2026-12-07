@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { canSubmitGameScore, ScoreReview } from './Games';
-import { isLead, standings, teamFor, type Save, type Score, type Snapshot } from './model';
+import { isLead, rootEvent, rootsResultHint, standings, teamFor, type Save, type Score, type Snapshot } from './model';
 import { Empty, Form, NoteField, Panel, TeamName } from './ui';
 
 type Cell = { gameId: string; teamNumber: number };
@@ -28,6 +28,7 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
   const game = games.find(item => item.id === selected?.gameId);
   const team = selected ? teamFor(data.teams, selected.teamNumber) : undefined;
   const result = game && team ? byGameAndTeam.get(cellKey(game.id,team.number)) : undefined;
+  const resultHint = game ? rootsResultHint(data.event.id,game.id) : null;
 
   useEffect(() => {
     if (!selected) return;
@@ -36,6 +37,7 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
 
   return <Panel title="Score sheet" fullscreen>
     <p className="ecc-muted">Approved championship points · {data.event.points_cap} maximum per team</p>
+    {data.event.id === rootEvent && <p className="ecc-muted">Complete a game in Programme &amp; Timers to award points automatically. Ranked games need a result for every team and a tie-break order for tied teams.</p>}
     {!games.length || !data.teams.length ? <Empty>Add games and teams to start scoring.</Empty> : <>
       <div className="ecc-score-grid" role="region" aria-label="Team scores by game" tabIndex={0}>
         <table>
@@ -63,8 +65,9 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
         <header><h3>{team.name} · {game.name}</h3><button onClick={() => { setSelected(null); trigger.current?.focus(); }}>Close score editor</button></header>
         {result && <p><strong>Raw result</strong> · {result.raw}</p>}
         {result?.note && <p className="ecc-muted">{result.note}</p>}
-        {result?.status !== 'approved' && <Form key={result?.updated_at} label="Submit for review"
+        {result?.status !== 'approved' && <Form key={result?.updated_at} label={resultHint ? 'Save result' : 'Submit for review'}
           onSave={values => save('submit_score', { game: game.id, team: team.number, raw: values.raw })}>
+          {resultHint && <p className="ecc-muted">{resultHint}</p>}
           <NoteField label="Raw result" name="raw" value={result?.raw} required maxLength={500} />
         </Form>}
         {result && review && <ScoreReview score={result} save={save} pointsCap={data.event.points_cap} />}
