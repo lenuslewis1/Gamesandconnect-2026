@@ -3,30 +3,24 @@ import { Expand, Minimize, Pause, Play, SkipForward } from 'lucide-react';
 import type { Item } from './model';
 import { Field, Panel } from './ui';
 
-const generalPrefix = 'General words · ';
 const decks = [
-  { key: 'general', label: 'General words', prefix: generalPrefix },
+  { key: 'all', label: 'All prompts', prefix: '' },
+  { key: 'general', label: 'General words', prefix: 'General words · ' },
   { key: 'hospitality', label: 'Hospitality', prefix: 'Hospitality · ' },
   { key: 'architecture', label: 'Architecture', prefix: 'Architecture · ' },
-  { key: 'all', label: 'All prompts', prefix: '' },
 ];
 
 export function CharadesPlayer({ items }: { items: Item[] }) {
   const stage = useRef<HTMLElement>(null);
-  const [deckKey, setDeck] = useState(items.some(item => item.details.startsWith(generalPrefix)) ? 'general' : 'all');
+  const [deckKey, setDeck] = useState('all');
   const [round, setRound] = useState<Item[] | null>(null);
   const [index, setIndex] = useState(0);
   const [seconds, setSeconds] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const [screenError, setScreenError] = useState('');
-  const deck = decks.find(entry => entry.key === deckKey) ?? decks[3];
-  const cards = items.filter(item => item.details.startsWith(deck.prefix)).sort((a,b) => {
-    const aGeneral = a.details.startsWith(generalPrefix);
-    const bGeneral = b.details.startsWith(generalPrefix);
-    return aGeneral && bGeneral ? a.details.localeCompare(b.details, undefined, { numeric: true })
-      : Number(bGeneral) - Number(aGeneral) || a.title.localeCompare(b.title);
-  });
+  const deck = decks.find(entry => entry.key === deckKey) ?? decks[0];
+  const cards = items.filter(item => item.details.startsWith(deck.prefix));
   const current = round?.[index];
   const finished = round !== null && index >= round.length;
   const running = Boolean(current);
@@ -45,6 +39,10 @@ export function CharadesPlayer({ items }: { items: Item[] }) {
 
   function start() {
     if (!cards.length) return;
+    for (let position = cards.length - 1; position > 0; position--) {
+      const swap = Math.floor(Math.random() * (position + 1));
+      [cards[position], cards[swap]] = [cards[swap], cards[position]];
+    }
     setIndex(0);
     setRound(cards);
     setPlaying(seconds > 0);
