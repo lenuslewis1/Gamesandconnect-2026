@@ -16,8 +16,12 @@ const gameInstructions: Record<string, string> = {
 type Round = { team: Team; result: string | null; saved: boolean };
 type ReviewResult = (raw: string) => void;
 
-export function GameRound({ data, game, save, userId }: { data: Snapshot; game: Game; save: Save; userId: string }) {
-  const [teamNumber, setTeamNumber] = useState('');
+export function GameRound({ data, game, save, userId, suggestedTeam }: {
+  data: Snapshot; game: Game; save: Save; userId: string; suggestedTeam?: number;
+}) {
+  const [choice, setChoice] = useState<{number: string; suggestedTeam?: number}>({number:''});
+  const teamNumber = choice.suggestedTeam === suggestedTeam ? choice.number : String(suggestedTeam ?? '');
+  const setTeamNumber = (number: string) => setChoice({number,suggestedTeam});
   const [round, setRound] = useState<Round | null>(null);
   const team = data.teams.find(item => String(item.number) === teamNumber);
   const canScore = canSubmitGameScore(data,game,userId);
@@ -31,7 +35,9 @@ export function GameRound({ data, game, save, userId }: { data: Snapshot; game: 
     if (canUseTeam) setRound({team,result,saved:false});
   }
   function nextTeam() {
-    const next = data.teams.find(item => item.number !== team?.number && !scores.has(item.number));
+    const next = suggestedTeam === undefined
+      ? data.teams.find(item => item.number !== team?.number && !scores.has(item.number))
+      : data.teams.find(item => item.number === suggestedTeam && item.number !== round?.team.number);
     setTeamNumber(next ? String(next.number) : '');
     setRound(null);
   }

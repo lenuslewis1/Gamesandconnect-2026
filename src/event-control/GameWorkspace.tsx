@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { CharadesPlayer } from './CharadesPlayer';
+import { ChantsWorkspace, clearChantsSession } from './ChantsWorkspace';
 import { FixtureBallot } from './FixtureBallot';
 import { GameManagement } from './Games';
 import { GameRound } from './GameRound';
@@ -49,15 +50,17 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
       <div className="ecc-actions">
         <button type="button" onClick={() => {
           onSelect();
+          if (game.id === 'chants') clearChantsSession(data.event.id);
           setRoundVersion(version => version+1);
           void refresh();
         }} aria-describedby="ecc-restart-note"><RotateCcw size={17} aria-hidden="true" /> Restart game</button>
         <small id="ecc-restart-note" className="ecc-muted">Clears the current round and reloads saved results.</small>
       </div>
       <div id="ecc-selected-game" className="ecc-sections" key={`${game.id}:${roundVersion}`}>
+        {game.id === 'chants' && <ChantsWorkspace data={data} game={game} save={save} userId={userId} />}
         {game.id === 'tug' && <FixtureBallot data={data} gameId={game.id} />}
         {game.id === 'charades' ? <CharadesPlayer data={data} save={save} userId={userId} /> :
-          <GameRound data={data} game={game} save={save} userId={userId} />}
+          game.id !== 'chants' && <GameRound data={data} game={game} save={save} userId={userId} />}
         <Panel title="Team results" actions={<div className="ecc-actions">
           {lead && slot && (canStart || canComplete) && <button type="button" className="ecc-primary"
             onClick={() => void save('activity',{id:slot.id,command:canComplete ? 'complete' : 'start'})}>{canComplete ? 'Complete game' : 'Start game'}</button>}
