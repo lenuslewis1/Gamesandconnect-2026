@@ -3,8 +3,9 @@ import { counts, date, displayPath, downloadCsv, isLead, participantExport, prog
 import { Bars, Empty, Field, Form, NoteField, Panel, TextField } from './ui';
 import { LiveControl } from './Programme';
 import { LiveRegistrationCount } from './LiveRegistrationCount';
+import { ScoreSheet } from './ScoreSheet';
 
-export function Dashboard({ data, save, go, liveRoster = false }: { data: Snapshot; save: Save; go: (view: string) => void; liveRoster?: boolean }) {
+export function Dashboard({ data, save, userId, go, liveRoster = false }: { data: Snapshot; save: Save; userId: string; go: (view: string) => void; liveRoster?: boolean }) {
   const lead = isLead(data.role);
   const checkInEnabled = usesCheckIn(data.event.id);
   const technical = data.role === 'technical';
@@ -40,6 +41,7 @@ export function Dashboard({ data, save, go, liveRoster = false }: { data: Snapsh
       <a className="ecc-button" href={displayPath + '/' + data.event.id} target="_blank" rel="noreferrer"><MonitorUp size={17} /> Open live display</a>
       {(lead || technical) && <button onClick={() => go('display')}><Megaphone size={17} /> Announce</button>}
     </div>
+    <ScoreSheet data={data} save={save} userId={userId} />
     <div className="ecc-dashboard-grid">
       <Panel title="Programme and readiness">
         <ul className="ecc-readiness">

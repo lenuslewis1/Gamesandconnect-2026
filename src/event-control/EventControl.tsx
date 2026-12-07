@@ -10,6 +10,7 @@ import { saveEvent, useEventData } from './api';
 import { Games, Leaderboard, Scoring } from './Games';
 import { CharadesPlayer } from './CharadesPlayer';
 import { FixtureBallot } from './FixtureBallot';
+import { FullscreenButton } from './FullscreenButton';
 import { liveRootsPreview, RegistrationCountSource } from './LiveRegistrationCount';
 import { Dashboard, Facilitators, OperationsList, Reports, Settings } from './Operations';
 import { Participants, Teams } from './Participants';
@@ -53,6 +54,7 @@ export default function EventControl() {
 }
 
 function LiveRootsRoster() {
+  const viewport = useRef<HTMLElement>(null);
   const { pathname, search } = useLocation();
   const { user, loading, signOut } = useAuth();
   if (new URLSearchParams(search).get('view') === 'count' && window.parent !== window) return <RegistrationCountSource />;
@@ -63,8 +65,9 @@ function LiveRootsRoster() {
     <p>Use a Games &amp; Connect account with access to Roots registrations.</p>
     <button onClick={() => void signOut()}>Sign out</button>
   </Entry>;
-  return <main className="ecc">
-    <header className="ecc-topbar"><EventBrand /><button onClick={() => void signOut()}><LogOut size={17} /> Sign out</button></header>
+  return <main className="ecc" ref={viewport}>
+    <header className="ecc-topbar"><EventBrand /><div className="ecc-actions"><FullscreenButton target={viewport} />
+      <button onClick={() => void signOut()}><LogOut size={17} /> Sign out</button></div></header>
     <div className="ecc-content"><KeyRootsRegistrations live /></div>
   </main>;
 }
@@ -216,6 +219,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const viewport = useRef<HTMLDivElement>(null);
   const pending = useRef(false);
   const checkInEnabled = usesCheckIn(data.event.id);
   const canOpenCheckIn = isLead(data.role) && checkInEnabled;
@@ -241,7 +245,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
   }
   const save: Save = (operation, payload) => write(event.id, operation, payload);
   if (view && view !== module.key) return <Navigate replace to={pathFor(event.id, module.key)} />;
-  return <div className={'ecc ecc-shell' + (collapsed ? ' ecc-collapsed' : '')}>
+  return <div ref={viewport} className={'ecc ecc-shell' + (collapsed ? ' ecc-collapsed' : '')}>
     {mobile && <button className="ecc-scrim" onClick={() => setMobile(false)} aria-label="Close navigation" />}
     <aside className={'ecc-sidebar' + (mobile ? ' ecc-sidebar-open' : '')} id="event-control-navigation">
       <div className="ecc-sidebar-brand"><EventBrand compact={collapsed && !mobile} subtitle="Event Control Centre" /></div>
@@ -265,6 +269,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
         <span className="ecc-topbar-context">{module.group} <ChevronRight size={14} /> <strong>{module.name}</strong></span>
         <div className="ecc-actions"><EventPicker userId={userId} eventKey={event.id} />
           <span className="ecc-role">{roleLabels[data.role]}</span>
+          <FullscreenButton target={viewport} />
           <button onClick={() => void signOut()} title="Sign out" aria-label="Sign out"><LogOut size={17} /></button></div>
       </header>
       <div className="ecc-content">
@@ -283,7 +288,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
           <span>{notice.text}</span><button aria-label="Dismiss message" onClick={() => setNotice(null)}>×</button>
         </div>}
         <div className="ecc-sections" key={module.key}>
-          {module.key === 'dashboard' && <Dashboard data={data} save={save} go={next => navigate(pathFor(event.id,next))}
+          {module.key === 'dashboard' && <Dashboard data={data} save={save} userId={userId} go={next => navigate(pathFor(event.id,next))}
             liveRoster={rehearsal && event.id === rootEvent} />}
           {module.key === 'participants' && <Participants data={data} save={save} />}
           {module.key === 'check-in' && <Participants data={data} save={save} checkIn />}

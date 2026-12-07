@@ -211,6 +211,24 @@
 .ecc-ballot-matches > li::marker { font-variant-numeric: tabular-nums; font-weight: 650; }
 .ecc-ballot-pair { display: flex; align-items: center; gap: .45rem .7rem; flex-wrap: wrap; font-weight: 650; }
 .ecc-ballot-matches .ecc-actions { margin-top: .4rem; }
+.ecc:fullscreen, .ecc[data-ecc-expanded] { width: 100%; height: 100%; overflow: auto; }
+.ecc[data-ecc-expanded] { position: fixed; inset: 0; z-index: 100; }
+.ecc:fullscreen .ecc-topbar, .ecc[data-ecc-expanded] .ecc-topbar { position: sticky; top: 0; z-index: 8; }
+.ecc-fullscreen-button { white-space: nowrap; }
+.ecc-score-grid { max-width: 100%; overflow: auto; border: 1px solid #d8e1d9; border-radius: .5rem; margin-top: .7rem; }
+.ecc-score-grid table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: .875rem; }
+.ecc-score-grid th, .ecc-score-grid td { padding: .45rem .65rem; border-bottom: 1px solid #e3eae3; text-align: center; }
+.ecc-score-grid thead th { min-width: 7rem; background: #edf3ec; line-height: 1.25; }
+.ecc-score-grid tr > :first-child { position: sticky; left: 0; background: #f5f8f4; z-index: 1; text-align: left; white-space: nowrap; }
+.ecc-score-grid tbody tr:last-child > * { border-bottom: 0; }
+.ecc-score-grid td button { min-width: 3rem; min-height: 2.4rem; background: transparent; }
+.ecc-score-grid button[aria-expanded=true] { border-color: #477054; background: #e9f3e8; }
+.ecc-score-grid td[data-status=approved], .ecc-score-total { font-weight: 700; color: #244b32; }
+.ecc-score-editor { display: grid; gap: .6rem; padding: .85rem; margin-top: .75rem; background: #f3f7f1; border-radius: .6rem; }
+.ecc-score-editor header { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+@media (max-width: 610px) {
+  .ecc-fullscreen-button span { display: none; }
+}
 @media print {
   .ecc { background:white; }
   .ecc-shell,.ecc-shell.ecc-collapsed { display:block; }

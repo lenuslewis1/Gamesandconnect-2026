@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isLead, standings, teamFor, type Game, type Save, type Snapshot } from './model';
+import { isLead, standings, teamFor, type Game, type Save, type Score, type Snapshot } from './model';
 import { Empty, Field, Form, NoteField, Panel, TeamName, TextField } from './ui';
 import { StaffSelect } from './Programme';
 
@@ -76,7 +76,7 @@ function GameForm({ game, data, save }: { game?: Game; data: Snapshot; save: Sav
 
 export function Scoring({ data, save, userId }: { data: Snapshot; save: Save; userId: string }) {
   const reviewer = isLead(data.role) || data.role === 'judge';
-  const allowedGames = reviewer ? data.games : data.games.filter(game => data.role === 'facilitator' && game.facilitator === userId);
+  const allowedGames = data.games.filter(game => canSubmitGameScore(data, game, userId));
   return <>
     {allowedGames.length > 0 && <Panel title="Submit raw result">
       <Form label="Submit for review" reset onSave={values => save('submit_score', values)}><div className="ecc-field-grid">
@@ -94,15 +94,24 @@ export function Scoring({ data, save, userId }: { data: Snapshot; save: Save; us
           <TeamName team={teamFor(data.teams, score.team)} /><p>{score.raw}</p>{score.note && <p className="ecc-muted">{score.note}</p>}</div>
         <span className={'ecc-pill' + (score.status === 'approved' ? ' ecc-pill-green' : '')}>{score.status}{score.points === null ? '' : ' · ' + score.points + ' pts'}</span>
         {reviewer && <details><summary>{score.status === 'approved' ? 'Adjust' : 'Review'}</summary>
-          <Form key={score.updated_at} label="Record decision" onSave={values => save('review_score', { ...values, game: score.game, team: score.team, updated_at: score.updated_at })}>
-            <Field label="Decision"><select name="command" defaultValue="approve"><option value="approve">Approve</option><option value="reject">Reject</option></select></Field>
-            <Field label="Championship points"><input name="points" type="number" min={0} max={data.event.points_cap} defaultValue={score.points ?? 0} /></Field>
-            <NoteField label="Reason for rejection or adjustment" name="note" maxLength={500} />
-          </Form>
+          <ScoreReview score={score} save={save} pointsCap={data.event.points_cap} />
         </details>}
       </li>)}</ul> : <Empty>No results submitted.</Empty>}
     </Panel>
   </>;
+}
+
+export function canSubmitGameScore(data: Snapshot, game: Game, userId: string) {
+  return isLead(data.role) || data.role === 'judge' || (data.role === 'facilitator' && game.facilitator === userId);
+}
+
+export function ScoreReview({ score, save, pointsCap }: { score: Score; save: Save; pointsCap: number }) {
+  return <Form key={score.updated_at} label="Record decision" onSave={values =>
+    save('review_score', { ...values, game: score.game, team: score.team, updated_at: score.updated_at })}>
+    <Field label="Decision"><select name="command" defaultValue="approve"><option value="approve">Approve</option><option value="reject">Reject</option></select></Field>
+    <Field label="Championship points"><input name="points" type="number" min={0} max={pointsCap} defaultValue={score.points ?? 0} /></Field>
+    <NoteField label="Reason for rejection or adjustment" name="note" maxLength={500} />
+  </Form>;
 }
 
 export function Leaderboard({ data, save }: { data: Snapshot; save: Save }) {
