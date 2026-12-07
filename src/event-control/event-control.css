@@ -198,6 +198,8 @@
 .ecc-charades-stage { min-height: 21rem; padding: clamp(1rem, 3vw, 2rem); border-radius: 1rem; display: grid; grid-template-rows: auto 1fr auto; gap: 1rem; background: #102d23; color: #fff; }
 .ecc-charades-stage header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .ecc-charades-stage header span, .ecc-charades-word small { color: #d5e8d7; }
+.ecc-charades-score { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; font-weight: 700; }
+.ecc-charades-score [role=timer] { color: #d9ef38; font-size: clamp(1.3rem, 3vw, 2.2rem); font-variant-numeric: tabular-nums; }
 .ecc-charades-word { align-self: center; text-align: center; padding-block: 1rem; }
 .ecc-charades-word h3 { font-size: clamp(2.75rem, 8vw, 7.5rem); line-height: 1; overflow-wrap: anywhere; text-wrap: balance; margin-block: .35em 0; }
 .ecc-charades-stage .ecc-actions { justify-content: center; }
