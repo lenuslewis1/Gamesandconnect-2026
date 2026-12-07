@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { RotateCcw } from 'lucide-react';
+import { Monitor, RotateCcw } from 'lucide-react';
 import { CharadesPlayer } from './CharadesPlayer';
 import { ChantsWorkspace, clearChantsSession } from './ChantsWorkspace';
 import { FixtureBallot } from './FixtureBallot';
 import { GameManagement } from './Games';
+import { GameRuleCopy } from './GameRuleCopy';
 import { GameRound } from './GameRound';
 import { OperationsList } from './Operations';
-import { controlPath, isLead, programme, statusLabels, type Save, type Snapshot } from './model';
+import { controlPath, isLead, programme, rootEvent, statusLabels, type Save, type Snapshot } from './model';
+import { rootsGameRules } from './rootsGameRules';
 import { Panel, TeamName } from './ui';
 
 const gameTabLabels: Readonly<Record<string,string>> = {
@@ -24,11 +26,14 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   const order = (id: string) => position.get(id) ?? gameOrder.length;
   const games = [...data.games].sort((a,b) => order(a.id) - order(b.id) || a.name.localeCompare(b.name));
   const game = games.find(item => item.id === search.get('game'));
+  const rules = data.event.id === rootEvent ? rootsGameRules.find(item => item.id === game?.id) : undefined;
   const scores = data.scores.filter(score => score.game === game?.id);
   const base = `${controlPath}/${data.event.id}`;
   const { active } = programme(data.activities);
   const slot = game && (active?.game === game.id ? active : data.activities.find(item => item.game === game.id));
   const lead = isLead(data.role);
+  const canPublish = lead || data.role === 'technical';
+  const onDisplay = slot && data.display?.mode === 'activity' && data.display.activity?.id === slot.id;
   const canComplete = slot?.status === 'in_progress' || slot?.status === 'paused';
   const canStart = slot && !active && ['upcoming','preparing','ready'].includes(slot.status);
 
@@ -48,6 +53,15 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
     </div>}
     {game && <>
       <div className="ecc-actions">
+        {canPublish && <div className="ecc-actions">
+          <button type="button" className="ecc-primary" disabled={!slot}
+            aria-describedby={!slot ? 'ecc-publish-note' : undefined}
+            onClick={() => { if (slot) void save('display', { id: slot.id, command: 'activity' }); }}>
+            <Monitor size={17} aria-hidden="true" /> Publish to display
+          </button>
+          {onDisplay && <span className="ecc-pill ecc-pill-green">On display</span>}
+          {!slot && <small id="ecc-publish-note" className="ecc-muted">Schedule this game in the programme to publish it.</small>}
+        </div>}
         <button type="button" onClick={() => {
           onSelect();
           if (game.id === 'chants') clearChantsSession(data.event.id);
@@ -58,6 +72,9 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
       </div>
       <div id="ecc-selected-game" className="ecc-sections" key={`${game.id}:${roundVersion}`}>
         {game.id === 'chants' && <ChantsWorkspace data={data} game={game} save={save} userId={userId} />}
+        {rules && <Panel title={`${rules.name} rules and scoring`} className="ecc-game-rules" fullscreen>
+          <GameRuleCopy rules={rules} />
+        </Panel>}
         {game.id === 'tug' && <FixtureBallot data={data} gameId={game.id} />}
         {game.id === 'charades' ? <CharadesPlayer data={data} save={save} userId={userId} /> :
           game.id !== 'chants' && <GameRound data={data} game={game} save={save} userId={userId} />}

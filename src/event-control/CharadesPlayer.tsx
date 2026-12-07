@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Check, Pause, Play, SkipForward } from 'lucide-react';
 import { FullscreenButton } from './FullscreenButton';
 import { canSubmitGameScore } from './Games';
+import { rootEvent } from './model';
 import type { Item, Save, Snapshot, Team } from './model';
 import { Field, Panel } from './ui';
 
@@ -11,7 +12,6 @@ const decks = [
   { key: 'hospitality', label: 'Hospitality', prefix: 'Hospitality · ' },
   { key: 'architecture', label: 'Architecture', prefix: 'Architecture · ' },
 ];
-const roundSeconds = 120;
 type Round = {
   team: Team;
   scoreGame?: string;
@@ -23,6 +23,7 @@ type Round = {
 };
 
 export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: Save; userId: string }) {
+  const roundSeconds = data.event.id === rootEvent ? 60 : 120;
   const stage = useRef<HTMLElement>(null);
   const picker = useRef<HTMLDialogElement>(null);
   const attemptedRound = useRef<Round | null>(null);
@@ -164,7 +165,7 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
           <button onClick={end}>End round</button>
         </> : <button className="ecc-primary" onClick={() => { setTeamNumber(''); picker.current?.showModal(); }}
           disabled={!cards.length || !data.teams.length || saveStatus === 'saving' || saveStatus === 'failed'}><Play size={17} />
-          {round?.result ? 'Start new round' : 'Start 2-minute round'}</button>}
+          {round?.result ? 'Start new round' : `Start ${roundSeconds / 60}-minute round`}</button>}
       </div>
       {round?.result && <div className="ecc-charades-result" role="status">
         {saveStatus === 'saving' && <p>Saving {round.team.name}’s score…</p>}

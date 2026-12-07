@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { canSubmitGameScore } from './Games';
-import { duration, rootsResultHint, type Game, type Save, type Snapshot, type Team } from './model';
+import { duration, rootEvent, rootsResultHint, type Game, type Save, type Snapshot, type Team } from './model';
 import { Field, Form, Panel, TeamName, TextField } from './ui';
 
 const gameInstructions: Record<string, string> = {
@@ -89,7 +89,7 @@ function RoundControls({ game, data, team, review }: { game: Game; data: Snapsho
     return data.people.find(item => item.id === reps[i]?.person)?.full_name ?? `${label} ${i+1}`;
   });
   switch (game.id) {
-    case 'chants': return <><RoundClock seconds={Math.max(1,Math.floor(360 / data.teams.length))} label="Presentation clock" />
+    case 'chants': return <><RoundClock seconds={data.event.id === rootEvent ? 60 : Math.max(1,Math.floor(360 / data.teams.length))} label="Presentation clock" />
       <NumberResult label="Judges’ score out of 10" min={0} max={10} review={review} /></>;
     case 'jenga': return <JengaRound review={review} />;
     case 'limbo': return <LimboRound players={names(3,'Volunteer')} review={review} />;

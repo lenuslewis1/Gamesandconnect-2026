@@ -62,6 +62,9 @@
 .ecc-panel { border:1px solid var(--ecc-line); border-radius:12px; background:var(--ecc-white); padding:1.15rem; min-width:0; }
 .ecc-panel-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.8rem; }
 .ecc-panel-heading > details[open] { flex-basis:100%; order:1; }
+.ecc-game-rules p { max-width:65ch; }
+.ecc-game-rules p + p { margin-top:.55rem; }
+.ecc-game-rules:is(:fullscreen, [data-ecc-expanded]) p { font-size:clamp(1.2rem, 3vw, 2rem); }
 .ecc-muted,.ecc-empty { color:var(--ecc-muted); }
 .ecc-empty { padding:.55rem 0; }
 .ecc-actions,.ecc-quick-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
