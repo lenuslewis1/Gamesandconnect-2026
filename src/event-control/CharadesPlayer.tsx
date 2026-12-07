@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, Expand, Minimize, Pause, Play, SkipForward } from 'lucide-react';
-import type { Item } from './model';
+import { canSubmitGameScore } from './Games';
+import type { Item, Save, Snapshot, Team } from './model';
 import { Field, Panel } from './ui';
 
 const decks = [
@@ -11,6 +12,8 @@ const decks = [
 ];
 const roundSeconds = 120;
 type Round = {
+  team: Team;
+  scoreGame?: string;
   cards: Item[];
   index: number;
   correct: number;
@@ -18,15 +21,25 @@ type Round = {
   result?: 'time' | 'deck' | 'stopped';
 };
 
-export function CharadesPlayer({ items }: { items: Item[] }) {
+export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: Save; userId: string }) {
   const stage = useRef<HTMLElement>(null);
+  const picker = useRef<HTMLDialogElement>(null);
+  const attemptedRound = useRef<Round | null>(null);
   const [deckKey, setDeck] = useState('all');
+  const [teamNumber, setTeamNumber] = useState('');
   const [round, setRound] = useState<Round | null>(null);
+  const [saveStatus, setSaveStatus] = useState<'saving' | 'saved' | 'failed' | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(roundSeconds);
   const [seconds, setSeconds] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   const [screenError, setScreenError] = useState('');
+  const items = data.items.filter(item => item.kind === 'charades');
+  const game = data.games.find(item => item.id === 'charades');
+  const canScore = game && canSubmitGameScore(data, game, userId);
+  const team = data.teams.find(item => String(item.number) === teamNumber);
+  const scores = new Map(data.scores.filter(item => item.game === game?.id).map(item => [item.team, item]));
+  const existingScore = team && scores.get(team.number);
   const deck = decks.find(entry => entry.key === deckKey) ?? decks[0];
   const cards = items.filter(item => item.details.startsWith(deck.prefix));
   const running = Boolean(round && !round.result);
@@ -71,19 +84,41 @@ export function CharadesPlayer({ items }: { items: Item[] }) {
     return () => document.removeEventListener('fullscreenchange', change);
   }, []);
 
-  function start() {
-    if (!cards.length) return;
+  const saveRound = useCallback(async (completed: Round) => {
+    if (!completed.scoreGame) return;
+    setSaveStatus('saving');
+    const saved = await save('submit_score', {
+      game: completed.scoreGame,
+      team: completed.team.number,
+      raw: `${completed.correct} correct`,
+    });
+    setSaveStatus(saved ? 'saved' : 'failed');
+  }, [save]);
+
+  useEffect(() => {
+    if (!round?.result || !round.scoreGame || attemptedRound.current === round) return;
+    attemptedRound.current = round;
+    void saveRound(round);
+  }, [round, saveRound]);
+
+  function start(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!team || !cards.length || (canScore && existingScore?.status === 'approved')) return;
+    picker.current?.close();
     for (let position = cards.length - 1; position > 0; position--) {
       const swap = Math.floor(Math.random() * (position + 1));
       [cards[position], cards[swap]] = [cards[swap], cards[position]];
     }
+    setSaveStatus(null);
     setSecondsLeft(roundSeconds);
-    setRound({ cards, index: 0, correct: 0, deadline: performance.now() + roundSeconds * 1000 });
+    setRound({ team, scoreGame: canScore ? game.id : undefined, cards, index: 0, correct: 0,
+      deadline: performance.now() + roundSeconds * 1000 });
     setPlaying(seconds > 0);
   }
 
   function reset() {
     setRound(null);
+    setSaveStatus(null);
     setSecondsLeft(roundSeconds);
     setPlaying(false);
   }
@@ -107,7 +142,7 @@ export function CharadesPlayer({ items }: { items: Item[] }) {
 
   return <Panel title="Play Charades">
     <div className="ecc-field-grid ecc-charades-select">
-      <Field label="Prompt deck"><select value={deckKey} disabled={running} onChange={event => { reset(); setDeck(event.target.value); }}>
+      <Field label="Prompt deck"><select value={deckKey} disabled={running || saveStatus === 'saving' || saveStatus === 'failed'} onChange={event => { reset(); setDeck(event.target.value); }}>
         {decks.map(option => <option key={option.key} value={option.key} disabled={!items.some(item => item.details.startsWith(option.prefix))}>
           {option.label}
         </option>)}
@@ -125,7 +160,7 @@ export function CharadesPlayer({ items }: { items: Item[] }) {
       </select></Field>
     </div>
     <section ref={stage} className="ecc-charades-stage" aria-label="Charades actor screen">
-      <header><span>Charades · {deck.label}</span>
+      <header><span>Charades · {deck.label}{round && ` · ${round.team.name}`}</span>
         <div className="ecc-charades-score">
           <span role="timer" aria-label="Time remaining">{round?.result === 'time' ? '0:00' : clock}</span>
           <span>{round?.correct ?? 0} correct</span>
@@ -146,9 +181,36 @@ export function CharadesPlayer({ items }: { items: Item[] }) {
           {seconds > 0 && <button onClick={() => setPlaying(!playing)}>{playing ? <Pause size={17} /> : <Play size={17} />}
             {playing ? 'Pause auto advance' : 'Resume auto advance'}</button>}
           <button onClick={end}>End round</button>
-        </> : <button className="ecc-primary" onClick={start} disabled={!cards.length}><Play size={17} />
+        </> : <button className="ecc-primary" onClick={() => { setTeamNumber(''); picker.current?.showModal(); }}
+          disabled={!cards.length || !data.teams.length || saveStatus === 'saving' || saveStatus === 'failed'}><Play size={17} />
           {round?.result ? 'Start new round' : 'Start 2-minute round'}</button>}
       </div>
+      {round?.result && <div className="ecc-charades-result" role="status">
+        {saveStatus === 'saving' && <p>Saving {round.team.name}’s score…</p>}
+        {saveStatus === 'saved' && <p>{round.team.name}’s score was added to the score sheet for review.</p>}
+        {saveStatus === 'failed' && <><p>Couldn’t save {round.team.name}’s score.</p><div className="ecc-actions">
+          <button onClick={() => void saveRound(round)}>Retry saving score</button>
+          <button onClick={reset}>Discard unsaved score</button>
+        </div></>}
+        {!round.scoreGame && <p>Practice round</p>}
+      </div>}
+      <dialog ref={picker} className="ecc-charades-picker" aria-labelledby="ecc-charades-picker-title">
+        <form onSubmit={start}>
+          <h3 id="ecc-charades-picker-title">Select the playing team</h3>
+          <p>{canScore ? 'The round score will be saved for this team.' : 'This is a practice round. Only scoring staff can save official results.'}</p>
+          <Field label="Team"><select value={teamNumber} onChange={event => setTeamNumber(event.target.value)} required autoFocus>
+            <option value="" disabled>Choose a team</option>
+            {data.teams.map(entry => <option key={entry.number} value={entry.number} disabled={Boolean(canScore && scores.get(entry.number)?.status === 'approved')}>
+              {entry.name}{canScore && scores.get(entry.number)?.status === 'approved' ? ' · Score approved' : ''}
+            </option>)}
+          </select></Field>
+          {canScore && existingScore && <p>This round will replace {team?.name}’s previous unapproved result.</p>}
+          <div className="ecc-actions">
+            <button type="button" onClick={() => picker.current?.close()}>Cancel</button>
+            <button type="submit" className="ecc-primary" disabled={!team}>Start round</button>
+          </div>
+        </form>
+      </dialog>
       {screenError && <p role="alert">{screenError}</p>}
     </section>
   </Panel>;

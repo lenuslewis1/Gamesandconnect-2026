@@ -46,10 +46,12 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
               const score = byGameAndTeam.get(cellKey(item.id,row.number));
               const editable = canSubmitGameScore(data,item,userId) && (score?.status !== 'approved' || review);
               const label = scoreLabel(score);
+              const correct = item.id === 'charades' && score?.status === 'submitted' && /^\d+ correct$/.test(score.raw) ? score.raw : null;
+              const cellLabel = correct ? `${correct} · ${label}` : label;
               return <td key={item.id} data-status={score?.status}>
-                {editable ? <button type="button" aria-label={row.name + ', ' + item.name + ': ' + (score ? label : 'enter result')}
+                {editable ? <button type="button" aria-label={row.name + ', ' + item.name + ': ' + (score ? cellLabel : 'enter result')}
                   aria-expanded={selected?.gameId === item.id && selected.teamNumber === row.number}
-                  onClick={event => { trigger.current = event.currentTarget; setSelected({ gameId: item.id, teamNumber: row.number }); }}>{label}</button> : label}
+                  onClick={event => { trigger.current = event.currentTarget; setSelected({ gameId: item.id, teamNumber: row.number }); }}>{cellLabel}</button> : cellLabel}
               </td>;
             })}
             <td className="ecc-score-total">{totals.get(row.number) ?? 0}</td>
