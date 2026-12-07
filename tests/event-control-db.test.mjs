@@ -56,6 +56,30 @@ test('Roots event migration connects the registration roster and enforces event 
     assert.equal(agreed.items.filter(item => item.kind === 'fixtures').length,5);
     assert.equal(agreed.items.filter(item => item.kind === 'awards').length,6);
     assert.ok(agreed.games.every(game => game.rules && game.equipment));
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261206211936_roots_charades_prompt_bank.sql',folder),'utf8'));
+    await as(users.lead);
+    const prompts = (await snapshot()).items.filter(item => item.kind === 'charades');
+    assert.equal(prompts.length,60);
+    for (const industry of ['Hospitality','Architecture']) {
+      for (const difficulty of ['Easy','Intermediate','Challenging']) {
+        assert.equal(prompts.filter(prompt => prompt.details === industry + ' · ' + difficulty).length,10);
+      }
+    }
+    assert.ok(prompts.some(prompt => prompt.title === "Reviewing a contractor's work"));
+    assert.ok(!prompts.some(prompt => prompt.title === 'Mixing concrete'));
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261206221154_roots_charades_general_words.sql',folder),'utf8'));
+    await as(users.lead);
+    const allPrompts = (await snapshot()).items.filter(item => item.kind === 'charades');
+    const general = allPrompts.filter(item => item.details.startsWith('General words · '))
+      .sort((a,b) => a.details.localeCompare(b.details));
+    assert.equal(allPrompts.length,127);
+    assert.equal(general.length,67);
+    assert.deepEqual(general.slice(0,3).map(item => item.title),['cry','old','pay']);
+    assert.equal(general.at(-1).title,'brush your teeth');
+    assert.equal(general.filter(item => item.title === 'honk').length,2);
+    assert.equal(general.filter(item => item.title === 'curtain').length,2);
     await db.exec('rollback');
 
     await as(null);
