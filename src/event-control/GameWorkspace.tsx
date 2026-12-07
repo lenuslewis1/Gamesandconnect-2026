@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { RotateCcw } from 'lucide-react';
 import { CharadesPlayer } from './CharadesPlayer';
 import { FixtureBallot } from './FixtureBallot';
 import { GameManagement } from './Games';
@@ -12,10 +13,11 @@ const gameTabLabels: Readonly<Record<string,string>> = {
   chants:'Chants', jenga:'Jenga', limbo:'Limbo', charades:'Charades', kahoot:'Kahoot', fitness:'Fitness', tug:'Tug of War', reaction:'Reaction',
 };
 
-export function GameWorkspace({ data, save, userId, onSelect }: {
-  data: Snapshot; save: Save; userId: string; onSelect: () => void;
+export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
+  data: Snapshot; save: Save; userId: string; onSelect: () => void; refresh: () => Promise<unknown>;
 }) {
   const [search, setSearch] = useSearchParams();
+  const [roundVersion, setRoundVersion] = useState(0);
   const gameOrder = [...new Set(data.activities.flatMap(slot => slot.game ? [slot.game] : []))];
   const position = new Map(gameOrder.map((id,index) => [id,index]));
   const order = (id: string) => position.get(id) ?? gameOrder.length;
@@ -44,7 +46,15 @@ export function GameWorkspace({ data, save, userId, onSelect }: {
       </button>)}
     </div>}
     {game && <>
-      <div id="ecc-selected-game" className="ecc-sections" key={game.id}>
+      <div className="ecc-actions">
+        <button type="button" onClick={() => {
+          onSelect();
+          setRoundVersion(version => version+1);
+          void refresh();
+        }} aria-describedby="ecc-restart-note"><RotateCcw size={17} aria-hidden="true" /> Restart game</button>
+        <small id="ecc-restart-note" className="ecc-muted">Clears the current round and reloads saved results.</small>
+      </div>
+      <div id="ecc-selected-game" className="ecc-sections" key={`${game.id}:${roundVersion}`}>
         {game.id === 'tug' && <FixtureBallot data={data} gameId={game.id} />}
         {game.id === 'charades' ? <CharadesPlayer data={data} save={save} userId={userId} /> :
           <GameRound data={data} game={game} save={save} userId={userId} />}

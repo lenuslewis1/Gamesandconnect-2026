@@ -294,7 +294,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
           {module.key === 'participants' && <Participants data={data} save={save} />}
           {module.key === 'check-in' && <Participants data={data} save={save} checkIn />}
           {module.key === 'teams' && <Teams data={data} save={save} />}
-          {module.key === 'games' && <GameWorkspace data={data} save={save} userId={userId} onSelect={() => setNotice(null)} />}
+          {module.key === 'games' && <GameWorkspace data={data} save={save} userId={userId} refresh={refresh} onSelect={() => setNotice(null)} />}
           {module.key === 'scoring' && <Scoring data={data} save={save} userId={userId} />}
           {module.key === 'leaderboard' && <Leaderboard data={data} save={save} />}
           {module.key === 'programme' && <Programme data={data} save={save} />}
