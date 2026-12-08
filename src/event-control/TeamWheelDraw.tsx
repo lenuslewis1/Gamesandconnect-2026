@@ -4,8 +4,8 @@ import { useGameStage } from './GameProjection';
 import { type Team } from './model';
 import { TeamName } from './ui';
 
-export function TeamWheelDraw({ teams, eligible, title, label, first, onDraw }: {
-  teams: Team[]; eligible: number[]; title: string; label: string; first?: Team; onDraw: (team: number) => void;
+export function TeamWheelDraw({ teams, eligible, title, label, first, disabled = false, onDraw }: {
+  teams: Team[]; eligible: number[]; title: string; label: string; first?: Team; disabled?: boolean; onDraw: (team: number) => void;
 }) {
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
@@ -24,7 +24,7 @@ export function TeamWheelDraw({ teams, eligible, title, label, first, onDraw }: 
   });
 
   function spin() {
-    if (timer.current !== null || !available.length) return;
+    if (disabled || timer.current !== null || !available.length) return;
     const drawn = available[Math.floor(Math.random()*available.length)];
     const sector = 360 / teams.length;
     const stop = (360 - teams.findIndex(team => team.number === drawn.number)*sector)%360;
@@ -42,7 +42,7 @@ export function TeamWheelDraw({ teams, eligible, title, label, first, onDraw }: 
     {first && <p role="status">First team · <TeamName team={first} /></p>}
     {available.length > 0 && <>
       <ChantsWheel rotation={rotation} teams={teams.map(team => ({...team,dimmed:dimmed.includes(team.number)}))} />
-      <button type="button" className="ecc-primary" disabled={spinning} onClick={spin}>{spinning ? 'Spinning…' : label}</button>
+      <button type="button" className="ecc-primary" disabled={spinning || disabled} onClick={spin}>{spinning ? 'Spinning…' : label}</button>
     </>}
   </section></div>;
 }

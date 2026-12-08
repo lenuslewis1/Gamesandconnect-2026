@@ -7,14 +7,15 @@ import { TeamWheelDraw } from './TeamWheelDraw';
 import { isLead, teamFor, type Snapshot } from './model';
 import { Empty, Panel, TeamName } from './ui';
 
-type Pairing = { first: number; second: number | null; winner: number | null };
+type Pairing = { first: number; second: number | null; winner: number | null; returning_team?: number };
 type Ballot = { revision: number; rounds: Pairing[][] };
 type Preview = { revision: number; teams: number[] };
 type Change = { operation: 'publish_round'; teams: number[]; revision: number }
-  | { operation: 'record_winner'; match: number; winner: number; revision: number };
+  | { operation: 'record_winner'; match: number; winner: number; revision: number }
+  | { operation: 'record_returning_team'; team: number; revision: number };
 
 export function FixtureBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
-  return <Panel title="Team ballot" className="ecc-fixture-panel" fullscreen>
+  return <Panel title={gameId === 'jenga' ? 'Jenga matchups' : 'Team ballot'} className="ecc-fixture-panel" fullscreen>
     <div className="ecc-fixture-body"><div className="ecc-fixture-viewport">
       <GameBallot key={gameId} data={data} gameId={gameId} />
     </div></div>
@@ -55,6 +56,7 @@ function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
   const currentPreview = preview?.revision === ballot.data?.revision ? preview : null;
 
   const latestRound = ballot.data?.rounds.at(-1);
+  const returningTeam = latestRound?.find(pair => pair.returning_team !== undefined)?.returning_team;
   const winner = latestRound?.length === 1 ? teamFor(data.teams,latestRound[0].winner) : undefined;
   useGameStage('fixtures',currentPreview && currentPreview.teams.length > 0 ? {
     heading:'Matchups drawn',
@@ -69,7 +71,8 @@ function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
       const first = teamFor(data.teams,pair.first)?.name;
       const second = teamFor(data.teams,pair.second)?.name;
       const winner = teamFor(data.teams,pair.winner)?.name;
-      return second ? `${first} vs ${second}${winner ? ` · ${winner} wins` : ''}` : `${first} · Bye`;
+      const returning = teamFor(data.teams,pair.returning_team ?? null)?.name;
+      return second ? `${first} vs ${second}${winner ? ` · ${winner} wins` : ''}${returning ? ` · ${returning} returns` : ''}` : `${first} · Bye`;
     }),
   } : undefined);
 
@@ -83,10 +86,14 @@ function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
   const active = roundIndex === latestIndex;
   const latest = rounds[latestIndex];
   const visibleRound = rounds[roundIndex];
-  const eligible = latest
+  const winners = latest
     ? latest.flatMap(pair => pair.winner === null ? [] : [pair.winner])
     : data.teams.map(team => team.number);
   const waiting = latest?.some(pair => pair.winner === null);
+  const needsReturningTeam = !!latest && !waiting && returningTeam === undefined && (winners.length === 5 || winners.length === 3);
+  const losingTeams = latest?.flatMap(pair => pair.second === null || pair.winner === null ? [] :
+    [pair.winner === pair.first ? pair.second : pair.first]) ?? [];
+  const eligible = returningTeam === undefined ? winners : [...winners,returningTeam];
   const champion = latest?.length === 1 ? latest[0].winner : null;
   const drawTitle = eligible.length === 2 ? 'Final' : `Round ${rounds.length + 1}`;
   const undrawn = currentPreview ? eligible.filter(number => !currentPreview.teams.includes(number)) : [];
@@ -104,7 +111,7 @@ function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
   return <div className="ecc-ballot">
     {currentPreview && <section className="ecc-ballot-round ecc-ballot-reveal" aria-label="Draw preview">
       <h3>{drawTitle} draw preview</h3>
-      {!ready && <TeamWheelDraw key={revision} teams={data.teams} eligible={undrawn} first={first}
+      {!ready && <TeamWheelDraw key={revision} teams={data.teams} eligible={undrawn} first={first} disabled={change.isPending}
         title={first ? 'Draw the opponent' : 'Draw the first team'}
         label={first ? 'Spin for opponent' : 'Spin for first team'} onDraw={number => {
           const order = [...currentPreview.teams,number];
@@ -127,7 +134,14 @@ function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
           if (!change.isPending) change.mutate({ operation: 'record_winner', revision, match, winner });
         } : undefined} disabled={change.isPending} />
       </section>}
-      {active && canDraw && !waiting && eligible.length >= 2 && <div className="ecc-actions ecc-ballot-draw">
+      {active && needsReturningTeam && <section className="ecc-ballot-round" aria-label="Second-chance draw">
+        <p>Draw one team that lost in this round to join the {winners.length} winners.</p>
+        {canDraw && <TeamWheelDraw key={`return:${revision}`} teams={data.teams} eligible={losingTeams} disabled={change.isPending}
+          title="Second-chance draw" label="Spin for returning team"
+          onDraw={team => change.mutate({operation:'record_returning_team',revision,team})} />}
+      </section>}
+      {active && returningTeam !== undefined && <p role="status"><TeamName team={teamFor(data.teams,returningTeam)} /> returns for the next round. {eligible.length} teams advance.</p>}
+      {active && canDraw && !waiting && !needsReturningTeam && eligible.length >= 2 && <div className="ecc-actions ecc-ballot-draw">
         <button className="ecc-primary" disabled={change.isPending} onClick={draw}><Shuffle size={17} />
           {!latest ? 'Draw opening matchups' : eligible.length === 2 ? 'Draw final' : 'Draw next round'}
         </button>
@@ -161,6 +175,7 @@ function Pairings({ pairs, data, selectWinner, disabled }: {
         </div>
         {second && <>
           {winner && <p className="ecc-muted">Winner: {winner.name}</p>}
+          {pair.returning_team !== undefined && <p className="ecc-muted">Returns through the draw · <TeamName team={teamFor(data.teams,pair.returning_team)} /></p>}
           {selectWinner && <div className="ecc-actions" aria-label={'Record winner for match ' + (index + 1)}>
             <button disabled={disabled || pair.winner === pair.first} onClick={() => selectWinner(index, pair.first)}>{first?.name} wins</button>
             <button disabled={disabled || pair.winner === second.number} onClick={() => selectWinner(index, second.number)}>{second.name} wins</button>

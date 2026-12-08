@@ -71,12 +71,12 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
         {lead && slot && canStart && <div className="ecc-actions"><button type="button" className="ecc-primary"
           onClick={() => void save('activity',{id:slot.id,command:'start'})}>Start game</button></div>}
         {game.id === 'chants' && <ChantsWorkspace data={data} game={game} save={save} userId={userId} />}
-        {game.id === 'tug' && <FixtureBallot data={data} gameId={game.id} />}
+        {['jenga','tug'].includes(game.id) && <FixtureBallot data={data} gameId={game.id} />}
         {game.id === 'limbo' && (data.event.id === rootEvent
           ? <LimboWorkspace data={data} game={game} status={slot?.status} save={save} userId={userId} />
           : <GameRound data={data} game={game} save={save} userId={userId} />)}
-        {game.id === 'tug' && <GameRound data={data} game={game} save={save} userId={userId} />}
-        {!['chants','limbo','tug'].includes(game.id) && <GameTeamDraw data={data} game={game} save={save} userId={userId} />}
+        {['jenga','tug'].includes(game.id) && <GameRound data={data} game={game} save={save} userId={userId} />}
+        {!['chants','jenga','limbo','tug'].includes(game.id) && <GameTeamDraw data={data} game={game} save={save} userId={userId} />}
         <Panel title="Team results" actions={<div className="ecc-actions">
           {game.id === 'chants' && canSubmitGameScore(data,game,userId) &&
             <Link className="ecc-button" to={`${base}/scoring`}>Enter judges’ scores</Link>}

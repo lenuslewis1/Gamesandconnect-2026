@@ -139,6 +139,44 @@ test('Roots event migration connects the registration roster and enforces event 
     assert.deepEqual(draw.rounds[1][2],{first:8,second:null,winner:8});
     assert.deepEqual(await viewBallot(),draw);
 
+    await db.exec('savepoint second_chance_draw');
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261208222439_fixture_second_chance_draw.sql',folder),'utf8'));
+    const changeJenga = async (action,payload) => (await db.query(
+      'select public.event_ops_change_fixture_ballot($1,$2,$3,$4) as draw',[event,'jenga',action,payload])).rows[0].draw;
+    await as(users.lead);
+    let jengaBracket = await changeJenga('publish_round',{revision:0,teams:[1,2,3,4,5,6,7,8,9,10]});
+    const changeJengaRound = async (action,payload) => {
+      jengaBracket = await changeJenga(action,{revision:jengaBracket.revision,...payload});
+    };
+    await ballotRejects(() => changeJengaRound('record_returning_team',{team:2}),/not waiting/i);
+    for (const [match,winner] of [1,3,5,7,9].entries()) await changeJengaRound('record_winner',{match,winner});
+    await ballotRejects(() => changeJengaRound('publish_round',{teams:[1,3,5,7,9]}),/losing teams first/i);
+    await ballotRejects(() => changeJengaRound('record_returning_team',{team:3}),/teams that lost/i);
+    await as(users.technical);
+    await ballotRejects(() => changeJengaRound('record_returning_team',{team:2}),/event lead or judge/i);
+    await as(users.lead);
+    const revisionBeforeDraw = jengaBracket.revision;
+    await changeJengaRound('record_returning_team',{team:2});
+    assert.equal(jengaBracket.rounds[0][0].returning_team,2);
+    await ballotRejects(() => changeJenga('record_returning_team',{revision:revisionBeforeDraw,team:4}),/another operator/i);
+    await ballotRejects(() => changeJengaRound('record_returning_team',{team:4}),/not waiting/i);
+    await changeJengaRound('record_winner',{match:0,winner:2});
+    assert.equal(jengaBracket.rounds[0][0].returning_team,undefined);
+    await changeJengaRound('record_returning_team',{team:1});
+    await changeJengaRound('publish_round',{teams:[1,2,3,5,7,9]});
+    assert.equal(jengaBracket.rounds[1].length,3);
+    for (const [match,winner] of [1,3,7].entries()) await changeJengaRound('record_winner',{match,winner});
+    await ballotRejects(() => changeJengaRound('record_returning_team',{team:10}),/teams that lost/i);
+    await changeJengaRound('record_returning_team',{team:5});
+    assert.equal(jengaBracket.rounds[1][1].returning_team,5);
+    await changeJengaRound('publish_round',{teams:[1,3,5,7]});
+    for (const [match,winner] of [1,5].entries()) await changeJengaRound('record_winner',{match,winner});
+    await ballotRejects(() => changeJengaRound('record_returning_team',{team:3}),/not waiting/i);
+    await changeJengaRound('publish_round',{teams:[1,5]});
+    assert.deepEqual(jengaBracket.rounds[3],[{first:1,second:5,winner:null}]);
+    await db.exec('rollback to second_chance_draw; release second_chance_draw');
+
     await db.exec('reset role');
     await db.exec(await readFile(new URL('20261207152020_roots_automatic_game_points.sql',folder),'utf8'));
     await db.exec(await readFile(new URL('20261208132553_auto_complete_roots_activities_on_final_result.sql',folder),'utf8'));
