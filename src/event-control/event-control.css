@@ -100,6 +100,7 @@
 .ecc-live-body h3 { font-size:clamp(1.35rem,3vw,2.05rem); }
 .ecc-live-body p { font-size:.86rem; color:#d0ded4; margin-top:.25rem; }
 .ecc-timer { font-variant-numeric:tabular-nums; font-size:clamp(1.6rem,3vw,2.25rem); line-height:1; color:var(--ecc-lime); }
+.ecc-team-setup-timer { display:block; margin:.7rem 0; font-size:clamp(2.3rem,6vw,4rem); color:var(--ecc-forest); }
 .ecc-live-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr)); gap:.65rem; padding-top:.85rem; border-top:1px solid #527462; }
 .ecc-live-meta strong { font-size:.88rem; font-weight:560; }
 .ecc-delay { color:#ffe4a1; font-size:.88rem; }

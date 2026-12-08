@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useDisplay, useNow } from './api';
-import { duration, remaining, rootEvent, statusLabels } from './model';
+import { duration, remaining, rootEvent, rootsTeamSetupId, statusLabels, teamSetupInstructions } from './model';
 import { Dot, EventBrand } from './ui';
 import './event-control.css';
 
@@ -10,6 +10,7 @@ export default function AudienceDisplay() {
   const { data, isError } = useDisplay(eventKey);
   const now = useNow();
   const activity = data?.activity;
+  const teamSetup = eventKey === rootEvent && activity?.id === rootsTeamSetupId;
   const charades = data?.charades;
   const charadesLeft = charades?.deadline ? Math.max(0,Math.ceil((Date.parse(charades.deadline)-now)/1000)) : 0;
   const showPrompt = charades?.state === 'playing' && charadesLeft > 0;
@@ -19,7 +20,8 @@ export default function AudienceDisplay() {
     <div className="ecc-audience-body">
       {data?.mode === 'activity' && activity ? <>
         <p>{statusLabels[activity.status]}</p><h1>{activity.title}</h1>
-        {['in_progress','paused'].includes(activity.status) && <strong className="ecc-screen-clock">{duration(remaining(activity,now))}</strong>}
+        {['in_progress','paused'].includes(activity.status) && <strong className="ecc-screen-clock" role="timer" aria-label="Time remaining">{duration(remaining(activity,now))}</strong>}
+        {teamSetup && !['completed','skipped'].includes(activity.status) && <p>{teamSetupInstructions}</p>}
       </> : data?.mode === 'charades' && charades ? <>
         <p>Industry Charades{charades.team ? ` · ${charades.team}` : ''}</p>
         <h1>{showPrompt ? charades.prompt : charades.state === 'ready' ? 'Ready to play' : 'Round finished'}</h1>

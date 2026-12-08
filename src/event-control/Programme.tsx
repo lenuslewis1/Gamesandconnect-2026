@@ -1,9 +1,9 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CirclePlay, Clock3 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useNow } from './api';
 import { FullscreenButton } from './FullscreenButton';
-import { controlPath, displayPath, duration, gameView, isLead, programme, remaining, rootsResultHint, statusLabels, time, timeInput, type Activity, type Save, type Snapshot } from './model';
+import { controlPath, displayPath, duration, gameView, isLead, programme, remaining, rootEvent, rootsResultHint, rootsTeamSetupId, statusLabels, teamSetupInstructions, time, timeInput, type Activity, type Save, type Snapshot } from './model';
 import { Empty, Field, Form, NoteField, Panel, TextField } from './ui';
 
 export function Programme({ data, save }: { data: Snapshot; save: Save }) {
@@ -11,10 +11,12 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
   const lead = isLead(data.role);
   const technical = data.role === 'technical';
   const { active, next } = programme(data.activities);
+  const setup = data.event.id === rootEvent ? data.activities.find(activity => activity.id === rootsTeamSetupId) : undefined;
   const [first, ...rest] = data.activities;
   const reviewRules = (gameId: string) => navigate(`${controlPath}/${data.event.id}/${gameView(gameId)}`);
   return <>
     <LiveControl data={data} />
+    {setup && <TeamSetup activity={setup} active={active} data={data} save={save} />}
     <Panel title="Run of show" fullscreen actions={lead && <button className="ecc-primary" disabled={!!active || !next}
       onClick={() => next?.game ? reviewRules(next.game) : void save('activity',{command:'next'})}>
       <CirclePlay size={17} /> {next?.game ? 'Review next game’s rules' : 'Start next'}</button>}>
@@ -69,6 +71,39 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
       {lead && <details className="ecc-add"><summary>Add an activity</summary><ActivityForm data={data} save={save} /></details>}
     </Panel>
   </>;
+}
+
+function TeamSetup({ activity, active, data, save }: { activity: Activity; active?: Activity; data: Snapshot; save: Save }) {
+  const now = useNow();
+  const [busy, setBusy] = useState(false);
+  const lead = isLead(data.role);
+  const canPublish = lead || data.role === 'technical';
+  const awaiting = ['upcoming','preparing','ready'].includes(activity.status);
+  const running = activity.status === 'in_progress' || activity.status === 'paused';
+  const seconds = awaiting ? Math.round((Date.parse(activity.scheduled_end)-Date.parse(activity.scheduled_start))/1000) : remaining(activity,now);
+  const onDisplay = data.display?.mode === 'activity' && data.display.activity?.id === activity.id;
+  const action = (command: string) => save('activity',{id:activity.id,command});
+  const publish = () => save('display',{id:activity.id,command:'activity'});
+
+  async function start() {
+    setBusy(true);
+    try { if (await action('start') && !onDisplay) await publish(); }
+    finally { setBusy(false); }
+  }
+
+  return <Panel title="Team Setup" fullscreen actions={<span className="ecc-pill">{statusLabels[activity.status]}</span>}>
+    <p>All teams prepare together before the games. {teamSetupInstructions}</p>
+    {(awaiting || running) && <strong className="ecc-timer ecc-team-setup-timer" role="timer" aria-label="Team setup time remaining">{duration(seconds)}</strong>}
+    {running && seconds === 0 && <p role="status">Team setup time is up.</p>}
+    <div className="ecc-actions">
+      {lead && awaiting && <button type="button" className="ecc-primary" disabled={busy || !!active} onClick={() => void start()}>Start five-minute timer</button>}
+      {canPublish && running && <button type="button" disabled={busy} onClick={() => void action(activity.status === 'paused' ? 'resume' : 'pause')}>{activity.status === 'paused' ? 'Resume timer' : 'Pause timer'}</button>}
+      {lead && running && <button type="button" disabled={busy} onClick={() => void action('complete')}>Complete setup</button>}
+      {canPublish && <button type="button" disabled={busy} onClick={() => void publish()}>Publish setup to display</button>}
+      {onDisplay && <span className="ecc-pill ecc-pill-green">On display</span>}
+      <a className="ecc-button" href={`${displayPath}/${data.event.id}`} target="_blank" rel="noreferrer">Open live display ↗</a>
+    </div>
+  </Panel>;
 }
 
 function ActivityForm({ activity, data, save }: { activity?: Activity; data: Snapshot; save: Save }) {

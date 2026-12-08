@@ -1,7 +1,4 @@
 .ecc-chants-stage {
-  display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:clamp(1.25rem,3vw,3rem);
   padding:clamp(1rem,3vw,2.25rem);
   border-radius:.75rem;
   background:var(--ecc-forest);
@@ -11,8 +8,6 @@
 .ecc-chants-stage h3 { font-size:clamp(1.1rem,2vw,1.7rem); }
 .ecc-chants-stage section { display:grid; align-content:start; justify-items:center; gap:.85rem; text-align:center; }
 .ecc-chants-stage .ecc-actions { justify-content:center; }
-.ecc-chants-preparation { align-self:center; }
-.ecc-chants-timer { color:var(--ecc-lime); font-size:clamp(4.5rem,11vw,12rem); line-height:1; font-weight:700; font-variant-numeric:tabular-nums; }
 .ecc-chants-wheel-frame { position:relative; width:min(100%,23rem); aspect-ratio:1; margin-top:.6rem; }
 .ecc-chants-wheel-clip { position:absolute; inset:0; overflow:hidden; border-radius:50%; }
 .ecc-chants-wheel { position:absolute; inset:0; border:.25rem solid var(--ecc-white); border-radius:50%; overflow:hidden; transition:transform 3s cubic-bezier(.12,.65,.04,1); }
@@ -25,5 +20,4 @@
 .ecc-chants-order { display:flex; justify-content:center; gap:.4rem .65rem; flex-wrap:wrap; padding:0; list-style:none; }
 .ecc-chants-order li { display:flex; align-items:center; gap:.35rem; padding:.28rem .52rem; border:1px solid #ffffff50; border-radius:.4rem; }
 .ecc-chants-order li > span:first-child { color:var(--ecc-lime); font-weight:650; }
-@media (max-width:700px) { .ecc-chants-stage { grid-template-columns:minmax(0,1fr); } }
 @media (prefers-reduced-motion:reduce) { .ecc-chants-wheel { transition:none; } }

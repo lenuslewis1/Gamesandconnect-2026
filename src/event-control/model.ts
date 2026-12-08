@@ -1,4 +1,6 @@
 export const rootEvent = 'roots-2026';
+export const rootsTeamSetupId = '169b3b6c-2987-4f75-8745-d52d51027938';
+export const teamSetupInstructions = 'Choose a captain and team name, and create your chant.';
 export const usesCheckIn = (eventId: string) => eventId !== rootEvent;
 export const controlPath = '/event-control';
 export const displayPath = '/event-display';
