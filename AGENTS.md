@@ -36,3 +36,5 @@ Imported community-member source records live in `community_members`, with the a
 Hire us is the public navigation parent at `/hire-us`, with Corporate at `/hire-us/corporate` and Packages at `/hire-us/packages`. Keep package selection on its own page. Legacy corporate links redirect while preserving queries and hashes.
 
 Show homepage gallery photos at their original aspect ratios, without cropping or colored fill. Keep the larger center photo sharp, with smaller, softer previews on either side. Put subtle slideshow controls on the center photo and omit visible captions and counters.
+
+In Event Control, keep the Chants draw in its wheel workspace and enter judges' scores through Live Scoring. Publish a game once from its game controls. The audience display shows the rules and follows the operator through play, including the wheel animation and next team in Chants and the current prompt and timer in Charades.

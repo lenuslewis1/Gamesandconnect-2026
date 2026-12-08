@@ -165,6 +165,9 @@
 .ecc-audience ol { list-style:none; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem 2rem; width:min(900px,100%); margin:1rem auto; padding:0; }
 .ecc-audience li { display:grid; grid-template-columns:2ch auto minmax(0,1fr) auto; align-items:center; gap:.6rem; border-bottom:1px solid #507061; padding:.35rem; font-size:clamp(1rem,2.35vw,2rem); text-align:left; }
 .ecc-audience li strong { color:var(--ecc-lime); }
+.ecc-audience .ecc-audience-stage-detail { max-width:65ch; margin:1rem auto; white-space:pre-line; letter-spacing:normal; color:inherit; }
+.ecc-audience-stage-lines { list-style:none; width:min(900px,100%); max-height:45vh; overflow-y:auto; margin:1rem auto; padding:0; }
+.ecc-audience .ecc-audience-stage-lines li { display:block; text-align:center; overflow-wrap:anywhere; }
 .ecc-audience footer { text-align:center; color:#c4d5c9; }
 @media (max-width:950px) {
   .ecc-shell,.ecc-shell.ecc-collapsed { display:block; }

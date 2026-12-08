@@ -58,9 +58,18 @@ export type Score = { game: string; team: number; raw: string; points: number | 
 export type Representative = { game: string; team: number; person: string; opted_in: boolean };
 export type ItemKind = 'equipment' | 'charades' | 'quiz' | 'fixtures' | 'awards' | 'incidents';
 export type Item = { id: string; kind: ItemKind; title: string; details: string; done: boolean; owner: string };
+export type GameDisplayStage = {
+  heading: string; team?: string; detail?: string; seconds?: number; deadline?: Timestamp; lines?: string[];
+};
+export type ChantsWheelTeam = { name: string; colour: string; dimmed?: boolean };
+export type GameDisplayFrame = GameDisplayStage & {
+  wheel?: { rotation: number; drawn: number[] };
+  prompt_id?: string;
+};
 export type DisplaySnapshot = {
   event: string; venue: string; mode: 'activity' | 'announcement' | 'leaderboard' | 'charades' | 'idle'; points_cap: number;
   activity?: Pick<Activity, 'id' | 'title' | 'status' | 'deadline' | 'paused_seconds'>; announcement?: string;
+  stage?: GameDisplayStage & { wheel?: { rotation: number; teams: ChantsWheelTeam[] }; prompt?: string };
   leaderboard?: { name: string; colour: string; points: number }[]; final?: boolean;
   charades?: { state: 'ready' | 'playing' | 'finished'; team?: string; prompt?: string; correct?: number; deadline?: Timestamp };
 };

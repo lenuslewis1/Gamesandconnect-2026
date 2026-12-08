@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Monitor, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import { CharadesPlayer } from './CharadesPlayer';
 import { ChantsWorkspace, clearChantsSession } from './ChantsWorkspace';
 import { FixtureBallot } from './FixtureBallot';
-import { GameManagement } from './Games';
+import { canSubmitGameScore, GameManagement } from './Games';
 import { GameRuleCopy } from './GameRuleCopy';
 import { GameRound } from './GameRound';
+import { GameProjection, useGameStage } from './GameProjection';
 import { OperationsList } from './Operations';
 import { controlPath, isLead, programme, rootEvent, statusLabels, type Game, type Save, type Snapshot } from './model';
 import { rootsGameRules } from './rootsGameRules';
@@ -33,7 +34,6 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   const slot = game && (active?.game === game.id ? active : data.activities.find(item => item.game === game.id));
   const lead = isLead(data.role);
   const canPublish = lead || data.role === 'technical';
-  const onDisplay = slot && data.display?.mode === 'activity' && data.display.activity?.id === slot.id;
   const canComplete = slot?.status === 'in_progress' || slot?.status === 'paused';
   const canStart = slot && !active && ['upcoming','preparing','ready'].includes(slot.status);
   const recordedCount = scores.filter(score => score.status === 'submitted' || score.status === 'approved').length;
@@ -52,17 +52,12 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
         {Object.hasOwn(gameTabLabels,item.id) ? gameTabLabels[item.id] : item.name}
       </button>)}
     </div>}
-    {game && <>
+    {game && <GameProjection key={`${game.id}:${slot?.id ?? ''}`} eventId={data.event.id} activityId={slot?.id}
+      canPublish={canPublish}
+      rules={rules ? `${rules.howToPlay}\n\nScoring: ${rules.scoring}` : game.rules || game.description}>
+      {publish => <>
       <div className="ecc-actions">
-        {canPublish && game.id !== 'charades' && <div className="ecc-actions">
-          <button type="button" className="ecc-primary" disabled={!slot}
-            aria-describedby={!slot ? 'ecc-publish-note' : undefined}
-            onClick={() => { if (slot) void save('display', { id: slot.id, command: 'activity' }); }}>
-            <Monitor size={17} aria-hidden="true" /> Publish to display
-          </button>
-          {onDisplay && <span className="ecc-pill ecc-pill-green">On display</span>}
-          {!slot && <small id="ecc-publish-note" className="ecc-muted">Schedule this game in the programme to publish it.</small>}
-        </div>}
+        {publish}
         <button type="button" onClick={() => {
           onSelect();
           if (game.id === 'chants') clearChantsSession(data.event.id);
@@ -74,11 +69,13 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
       <GameRulesStep key={`${game.id}:${roundVersion}`} game={game} rules={rules}>
         {lead && slot && canStart && <div className="ecc-actions"><button type="button" className="ecc-primary"
           onClick={() => void save('activity',{id:slot.id,command:'start'})}>Start game</button></div>}
-        {game.id === 'chants' && <ChantsWorkspace data={data} game={game} save={save} userId={userId} />}
+        {game.id === 'chants' && <ChantsWorkspace data={data} />}
         {game.id === 'tug' && <FixtureBallot data={data} gameId={game.id} />}
         {game.id === 'charades' ? <CharadesPlayer data={data} save={save} userId={userId} /> :
           game.id !== 'chants' && <GameRound data={data} game={game} save={save} userId={userId} />}
         <Panel title="Team results" actions={<div className="ecc-actions">
+          {game.id === 'chants' && canSubmitGameScore(data,game,userId) &&
+            <Link className="ecc-button" to={`${base}/scoring`}>Enter judges’ scores</Link>}
           {lead && slot && canComplete && <button type="button" className="ecc-primary"
             onClick={() => void save('activity',{id:slot.id,command:'complete'})}>Complete game</button>}
           <Link className="ecc-button" to={`${base}/programme`}>Programme &amp; Timers</Link>
@@ -101,7 +98,8 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
         {game.id !== 'tug' && data.role !== 'technical' && <GameFixtureDraw data={data} gameId={game.id} />}
         <GameManagement game={game} data={data} save={save} userId={userId} />
       </GameRulesStep>
-    </>}
+      </>}
+    </GameProjection>}
     {!game && lead && <GameManagement data={data} save={save} userId={userId} />}
     {!games.length && !lead && <p className="ecc-muted">No games are scheduled for this event.</p>}
   </>;
@@ -111,6 +109,7 @@ function GameRulesStep({ game, rules, children }: {
   game: Game; rules?: typeof rootsGameRules[number]; children: ReactNode;
 }) {
   const [ready, setReady] = useState(false);
+  useGameStage('ready',ready ? {heading:'Ready to play'} : undefined);
   const playArea = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

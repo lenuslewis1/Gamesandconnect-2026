@@ -40,8 +40,9 @@ export async function getPrivateDetails(event: string, person: string) {
 }
 export function useDisplay(event: string) {
   const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: ['event-screen', event], retry: false, refetchInterval: 5000,
+  const query = useQuery<DisplaySnapshot | null>({
+    queryKey: ['event-screen', event], retry: false,
+    refetchInterval: query => query.state.data?.stage || query.state.data?.mode === 'charades' ? 1000 : 5000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase.from('event_ops_display').select('snapshot').eq('event_id', event).abortSignal(signal).maybeSingle();
       if (error) throw error;

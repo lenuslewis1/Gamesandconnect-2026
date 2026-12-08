@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Shuffle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useGameStage } from './GameProjection';
 import { isLead, teamFor, type Snapshot } from './model';
 import { Empty, Panel, TeamName } from './ui';
 
@@ -57,6 +58,19 @@ function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
     const timer = window.setTimeout(() => setPreview({ ...currentPreview, ready: true }), delay);
     return () => window.clearTimeout(timer);
   }, [currentPreview]);
+
+  const latestRound = ballot.data?.rounds.at(-1);
+  const winner = latestRound?.length === 1 ? teamFor(data.teams,latestRound[0].winner) : undefined;
+  useGameStage('fixtures',latestRound ? {
+    heading:winner ? 'Winner' : roundTitle(latestRound,ballot.data!.rounds.length-1),
+    team:winner?.name,
+    lines:latestRound.map(pair => {
+      const first = teamFor(data.teams,pair.first)?.name;
+      const second = teamFor(data.teams,pair.second)?.name;
+      const winner = teamFor(data.teams,pair.winner)?.name;
+      return second ? `${first} vs ${second}${winner ? ` · ${winner} wins` : ''}` : `${first} · Bye`;
+    }),
+  } : undefined);
 
   if (ballot.isPending) return <p role="status">Loading fixtures…</p>;
   if (!ballot.data) return <div className="ecc-actions"><p role="alert">Couldn’t load the fixture draw.</p>

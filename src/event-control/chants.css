@@ -9,6 +9,7 @@
 .ecc-chants-stage section { display:grid; align-content:start; justify-items:center; gap:.85rem; text-align:center; }
 .ecc-chants-stage .ecc-actions { justify-content:center; }
 .ecc-chants-wheel-frame { position:relative; width:min(100%,23rem); aspect-ratio:1; margin-top:.6rem; }
+.ecc-audience .ecc-chants-wheel-frame { width:min(75vw,42vh,28rem); margin:1.5rem auto; }
 .ecc-chants-wheel-clip { position:absolute; inset:0; overflow:hidden; border-radius:50%; }
 .ecc-chants-wheel { position:absolute; inset:0; border:.25rem solid var(--ecc-white); border-radius:50%; overflow:hidden; transition:transform 3s cubic-bezier(.12,.65,.04,1); }
 .ecc-chants-wheel-slot { position:absolute; inset:0; }

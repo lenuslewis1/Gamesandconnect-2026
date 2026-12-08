@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { GameRound } from './GameRound';
-import { type Game, type Save, type Snapshot } from './model';
+import { ChantsWheel } from './ChantsWheel';
+import { useGameStage } from './GameProjection';
+import type { Snapshot } from './model';
 import { Panel, TeamName } from './ui';
-import './chants.css';
 
 const spinDuration = 3000;
 const chantSessionKey = (eventId: string) => `event-control:${eventId}:chants`;
@@ -21,7 +21,7 @@ export function clearChantsSession(eventId: string) {
   catch { /* Restart still clears the mounted controls. */ }
 }
 
-export function ChantsWorkspace({ data, game, save, userId }: { data: Snapshot; game: Game; save: Save; userId: string }) {
+export function ChantsWorkspace({ data }: { data: Snapshot }) {
   const [drawnTeams, setDrawnTeams] = useState(() => readOrder(data.event.id));
   const teams = data.teams;
   const sector = 360 / Math.max(1,teams.length);
@@ -34,10 +34,12 @@ export function ChantsWorkspace({ data, game, save, userId }: { data: Snapshot; 
   const order = drawnTeams.flatMap(number => teams.filter(team => team.number === number));
   const next = order.at(-1);
   const remainingTeams = teams.filter(team => !drawnTeams.includes(team.number));
-  const wheel = teams.map((team,index) => {
-    const colour = drawnTeams.includes(team.number) && team.number !== next?.number ? '#52645a' : team.colour;
-    return `${colour} ${index*sector}deg ${(index+1)*sector}deg`;
-  }).join(',');
+  useGameStage('chants',{
+    heading:spinning ? 'Drawing presentation order' : 'Presentation order',
+    detail:!spinning && next ? `${order.length === 1 ? 'First team' : 'Up next'} · ${next.name}` : undefined,
+    lines:order.map((team,index) => `${index+1}. ${team.name}`),
+    wheel:{ rotation, drawn:order.map(team => team.number) },
+  });
 
   useEffect(() => {
     try { sessionStorage.setItem(chantSessionKey(data.event.id),JSON.stringify({order:drawnTeams})); }
@@ -62,23 +64,13 @@ export function ChantsWorkspace({ data, game, save, userId }: { data: Snapshot; 
     },duration);
   }
 
-  return <>
-    <Panel title="Chants presentation order" className="ecc-chants-panel" fullscreen>
+  return <Panel title="Chants presentation order" className="ecc-chants-panel" fullscreen>
       <div className="ecc-chants-stage">
         <section className="ecc-chants-draw" aria-label="Presentation order">
           <h3>Spin for presentation order</h3>
-          {teams.length > 0 && <div className="ecc-chants-wheel-frame" aria-hidden="true">
-            <div className="ecc-chants-wheel-clip">
-              <div className="ecc-chants-wheel" style={{background:teams.length === 1 ? teams[0].colour :
-                `conic-gradient(from ${-sector/2}deg,${wheel})`,transform:`rotate(${rotation}deg)`}}>
-                {teams.map((team,index) => <div className="ecc-chants-wheel-slot" key={team.number} style={{transform:`rotate(${index*sector}deg)`}}>
-                  <span style={{transform:`translate(-50%,-50%) rotate(${-index*sector}deg)`}}>{team.name}</span>
-                </div>)}
-                <div className="ecc-chants-wheel-hub" />
-              </div>
-            </div>
-            <div className="ecc-chants-wheel-pointer" />
-          </div>}
+          <ChantsWheel rotation={rotation} teams={teams.map(team => ({
+            ...team,dimmed:drawnTeams.includes(team.number) && team.number !== next?.number,
+          }))} />
           <p className="ecc-chants-pick" role="status">{spinning ? 'Spinning…' : next ? <>
             {order.length === 1 ? 'First team' : 'Up next'} <TeamName team={next} />
           </> : teams.length ? `${remainingTeams.length} teams in the draw` : 'Add teams to use the wheel.'}</p>
@@ -92,7 +84,5 @@ export function ChantsWorkspace({ data, game, save, userId }: { data: Snapshot; 
           </ol>}
         </section>
       </div>
-    </Panel>
-    <GameRound data={data} game={game} save={save} userId={userId} suggestedTeam={next?.number} />
-  </>;
+  </Panel>;
 }

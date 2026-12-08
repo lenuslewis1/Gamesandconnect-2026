@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { canSubmitGameScore } from './Games';
-import { duration, rootEvent, rootsResultHint, type Game, type Save, type Snapshot, type Team } from './model';
+import { useGameStage } from './GameProjection';
+import { duration, rootsResultHint, type Game, type Save, type Snapshot, type Team } from './model';
 import { Field, Form, Panel, TeamName, TextField } from './ui';
 
 const gameInstructions: Record<string, string> = {
-  chants: 'Call up one team, time its presentation, then enter the judges’ score.',
   jenga: 'Choose a tower. Run a 15-second turn for each attempted move and tally successful moves.',
   limbo: 'Record each volunteer’s successful passes. Mark volunteers out when they stop competing.',
   kahoot: 'Run the quiz in Kahoot. Use the timer for the quiz and record the team’s final score here.',
@@ -16,12 +16,10 @@ const gameInstructions: Record<string, string> = {
 type Round = { team: Team; result: string | null; saved: boolean };
 type ReviewResult = (raw: string) => void;
 
-export function GameRound({ data, game, save, userId, suggestedTeam }: {
-  data: Snapshot; game: Game; save: Save; userId: string; suggestedTeam?: number;
+export function GameRound({ data, game, save, userId }: {
+  data: Snapshot; game: Game; save: Save; userId: string;
 }) {
-  const [choice, setChoice] = useState<{number: string; suggestedTeam?: number}>({number:''});
-  const teamNumber = choice.suggestedTeam === suggestedTeam ? choice.number : String(suggestedTeam ?? '');
-  const setTeamNumber = (number: string) => setChoice({number,suggestedTeam});
+  const [teamNumber, setTeamNumber] = useState('');
   const [round, setRound] = useState<Round | null>(null);
   const team = data.teams.find(item => String(item.number) === teamNumber);
   const canScore = canSubmitGameScore(data,game,userId);
@@ -30,14 +28,13 @@ export function GameRound({ data, game, save, userId, suggestedTeam }: {
   const hint = rootsResultHint(data.event.id,game.id);
   const canUseTeam = team && (!canScore || existing?.status !== 'approved');
   const stageName = !round ? 'Select team' : round.saved ? 'Result saved' : round.result !== null ? 'Review result' : 'In play';
+  useGameStage('round',round ? {heading:stageName,team:round.team.name} : undefined);
 
   function open(result: string | null) {
     if (canUseTeam) setRound({team,result,saved:false});
   }
   function nextTeam() {
-    const next = suggestedTeam === undefined
-      ? data.teams.find(item => item.number !== team?.number && !scores.has(item.number))
-      : data.teams.find(item => item.number === suggestedTeam && item.number !== round?.team.number);
+    const next = data.teams.find(item => item.number !== team?.number && !scores.has(item.number));
     setTeamNumber(next ? String(next.number) : '');
     setRound(null);
   }
@@ -89,8 +86,6 @@ function RoundControls({ game, data, team, review }: { game: Game; data: Snapsho
     return data.people.find(item => item.id === reps[i]?.person)?.full_name ?? `${label} ${i+1}`;
   });
   switch (game.id) {
-    case 'chants': return <><RoundClock seconds={data.event.id === rootEvent ? 60 : Math.max(1,Math.floor(360 / data.teams.length))} label="Presentation clock" />
-      <NumberResult label="Judges’ score out of 10" min={0} max={10} review={review} /></>;
     case 'jenga': return <JengaRound review={review} />;
     case 'limbo': return <LimboRound players={names(3,'Volunteer')} review={review} />;
     case 'reaction': return <ReactionRound players={names(5,'Player')} review={review} />;
@@ -110,17 +105,20 @@ function NumberResult({ label, min, max, review }: { label: string; min: number;
   </Form>;
 }
 
-function RoundClock({ seconds, label, onRecordElapsed, children }: {
-  seconds: number; label: string; onRecordElapsed?: (seconds: number) => void; children?: ReactNode;
+function RoundClock({ seconds, label, detail, onRecordElapsed, children }: {
+  seconds: number; label: string; detail?: string; onRecordElapsed?: (seconds: number) => void; children?: ReactNode;
 }) {
   const [deadline, setDeadline] = useState(0);
   const [remaining, setRemaining] = useState(seconds);
-  const tick = () => Math.max(0,Math.ceil((deadline - performance.now())/1000));
+  const tick = () => Math.max(0,Math.ceil((deadline - Date.now())/1000));
   const started = deadline > 0;
+  useGameStage('clock',{
+    heading:label,detail,...(started ? {deadline:new Date(deadline).toISOString()} : {seconds:remaining}),
+  });
   useEffect(() => {
     if (!deadline) return;
     const interval = window.setInterval(() => {
-      const left = Math.max(0,Math.ceil((deadline - performance.now())/1000));
+      const left = Math.max(0,Math.ceil((deadline - Date.now())/1000));
       setRemaining(left);
       if (!left) window.clearInterval(interval);
     },100);
@@ -129,7 +127,7 @@ function RoundClock({ seconds, label, onRecordElapsed, children }: {
   return <div className="ecc-game-clock">
     <div><span>{label}</span><b role="timer" aria-label={label}>{duration(remaining)}</b></div>
     <div className="ecc-actions">
-      <button type="button" onClick={() => { setRemaining(seconds); setDeadline(performance.now()+seconds*1000); }}>{started ? 'Restart clock' : 'Start clock'}</button>
+      <button type="button" onClick={() => { setRemaining(seconds); setDeadline(Date.now()+seconds*1000); }}>{started ? 'Restart clock' : 'Start clock'}</button>
       {onRecordElapsed && started && <button type="button" onClick={() => {
         const left = tick();
         onRecordElapsed(seconds-left);
@@ -151,7 +149,7 @@ function JengaRound({ review }: { review: ReviewResult }) {
       <option value="1">Tower 1</option><option value="2">Tower 2</option>
     </select></Field>
     <div className="ecc-game-metric"><strong>{moves}</strong> successful moves</div>
-    <RoundClock key={turn} seconds={15} label={`Turn ${turn}`}>
+    <RoundClock key={turn} seconds={15} label={`Turn ${turn}`} detail={`Tower ${tower} · ${moves} successful moves`}>
       <button type="button" className="ecc-primary" onClick={() => { setMoves(moves+1); nextTurn(turn+1); }}>Successful move</button>
       <button type="button" onClick={() => nextTurn(turn+1)}>End turn without a move</button>
     </RoundClock>
@@ -183,6 +181,7 @@ function LimboRound({ players, review }: { players: string[]; review: ReviewResu
   const [out, setOut] = useState(players.map(() => false));
   const [lastPasses, setLastPasses] = useState<number[]>([]);
   const total = passes.reduce((sum,value) => sum+value,0);
+  useGameStage('play',{heading:'In play',detail:`${total} successful passes`});
   const addPass = (index: number, amount: number) => setPasses(values => values.map((value,i) => i === index ? value+amount : value));
   return <>
     <div className="ecc-game-metric"><strong>{total}</strong> successful passes</div>
@@ -204,6 +203,7 @@ function ReactionRound({ players, review }: { players: string[]; review: ReviewR
   const [totals, setTotals] = useState<number[]>([]);
   const active = out.filter(value => !value).length;
   const total = totals.reduce((sum,value) => sum+value,0);
+  useGameStage('play',{heading:command ?? 'Ready for the next call',detail:`${active} still in · ${totals.length} calls recorded`});
   return <>
     <div className="ecc-game-metric ecc-reaction-command"><strong>{command ?? 'Ready'}</strong>
       <span>{active} still in · {total} combined survival · {totals.length} calls recorded</span></div>
@@ -232,7 +232,7 @@ function FitnessRound({ teamCount, review }: { teamCount: number; review: Review
     <div className="ecc-actions" aria-label="Fitness stations">{stations.map((item,index) =>
       <button type="button" key={item.name} aria-pressed={selected===index} className={selected===index?'ecc-primary':''}
         onClick={() => setSelected(index)}>{item.name} · {results[index]} {item.unit}</button>)}</div>
-    <RoundClock key={station.name} seconds={station.seconds} label={station.name + ' timer'}
+    <RoundClock key={station.name} seconds={station.seconds} label={station.name + ' timer'} detail={`${results[selected]} ${station.unit}`}
       onRecordElapsed={station.unit === 'seconds' ? updateResult : undefined}>
       {station.unit === 'repetitions' && <>
         <button type="button" onClick={() => updateResult(results[selected]+1)}>Count rep +1</button>

@@ -58,7 +58,11 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
               {(lead || technical) && running && <button onClick={() => action(activity.status === 'paused' ? 'resume' : 'pause')}>{activity.status === 'paused' ? 'Resume' : 'Pause'}</button>}
               {lead && running && <button className="ecc-primary" onClick={() => action('complete')}>Complete</button>}
               {lead && (running || awaiting) && <button onClick={() => { if (window.confirm('Skip ' + activity.title + '?')) action('skip'); }}>Skip</button>}
-              {(lead || technical) && <button onClick={() => void save('display', { id: activity.id, command: 'activity' })}>Publish to display</button>}
+              {(lead || technical) && <button onClick={() => activity.game
+                ? reviewRules(activity.game)
+                : void save('display', { id: activity.id, command: 'activity' })}>
+                {activity.game ? 'Open game display controls' : 'Publish to display'}
+              </button>}
             </div>
             {(lead || technical) && running && <details><summary>Extend timer</summary>
               <Form label="Extend" onSave={values => save('activity', { ...values, id: activity.id, command: 'extend' })}>
