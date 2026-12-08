@@ -36,6 +36,7 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   const onDisplay = slot && data.display?.mode === 'activity' && data.display.activity?.id === slot.id;
   const canComplete = slot?.status === 'in_progress' || slot?.status === 'paused';
   const canStart = slot && !active && ['upcoming','preparing','ready'].includes(slot.status);
+  const recordedCount = scores.filter(score => score.status === 'submitted' || score.status === 'approved').length;
 
   return <>
     {games.length > 0 && <div className="ecc-game-tabs" role="group" aria-label="Choose a game">
@@ -82,7 +83,9 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
             onClick={() => void save('activity',{id:slot.id,command:'complete'})}>Complete game</button>}
           <Link className="ecc-button" to={`${base}/programme`}>Programme &amp; Timers</Link>
         </div>}>
-          {slot && <p className="ecc-muted">{statusLabels[slot.status]}{(lead || data.role === 'judge') && ` · ${scores.length} of ${data.teams.length} team results recorded`}</p>}
+          {slot && <p className="ecc-muted">{statusLabels[slot.status]}{(lead || data.role === 'judge') && ` · ${recordedCount} of ${data.teams.length} team results recorded`}</p>}
+          {data.event.id === rootEvent && slot && !['completed','skipped'].includes(slot.status) && data.teams.length > 0 &&
+            <p className="ecc-muted">The game completes and awards championship points when every team’s valid result{game.id === 'chants' ? ' is saved.' : ' is saved and any ties are resolved.'}</p>}
           {data.teams.length ? <ul className="ecc-roster ecc-game-results">{data.teams.map(team => {
             const score = scores.find(item => item.team === team.number);
             return <li key={team.number}>

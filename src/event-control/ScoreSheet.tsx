@@ -37,7 +37,7 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
 
   return <Panel title="Score sheet" fullscreen>
     <p className="ecc-muted">Approved championship points · {data.event.points_cap} maximum per team</p>
-    {data.event.id === rootEvent && <p className="ecc-muted">Complete a game in Programme &amp; Timers to award points automatically. Ranked games need a result for every team and a tie-break order for tied teams.</p>}
+    {data.event.id === rootEvent && <p className="ecc-muted">Championship points are awarded automatically once every team’s valid result is saved and any ties are resolved. If an activity has already been marked complete, saving the remaining results also awards points.</p>}
     {!games.length || !data.teams.length ? <Empty>Add games and teams to start scoring.</Empty> : <>
       <div className="ecc-score-grid" role="region" aria-label="Team scores by game" tabIndex={0}>
         <table>

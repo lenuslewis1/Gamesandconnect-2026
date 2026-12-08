@@ -113,10 +113,12 @@ test('Roots event migration connects the registration roster and enforces event 
 
     await db.exec('reset role');
     await db.exec(await readFile(new URL('20261207152020_roots_automatic_game_points.sql',folder),'utf8'));
+    await db.exec(await readFile(new URL('20261208132553_auto_complete_roots_activities_on_final_result.sql',folder),'utf8'));
     await as(users.lead);
     const submit = (game,team,raw) => save('submit_score',{game,team,raw:String(raw)});
     const gameScores = async game => (await snapshot()).scores.filter(score => score.game === game).sort((a,b) => a.team-b.team);
-    const activity = async (game,command) => save('activity',{id:(await snapshot()).activities.find(row => row.game === game).id,command});
+    const getActivity = async game => (await snapshot()).activities.find(row => row.game === game);
+    const activity = async (game,command) => save('activity',{id:(await getActivity(game)).id,command});
     const points = async game => (await gameScores(game)).map(score => score.points);
 
     await submit('chants',1,8);
@@ -131,19 +133,30 @@ test('Roots event migration connects the registration roster and enforces event 
     await save('display',{command:'leaderboard'});
     await activity('charades','start');
     for (let team=1;team<=9;team++) await submit('charades',team,`${team < 3 ? 12 : 12-team} correct`);
-    await activity('charades','complete');
+    assert.equal((await getActivity('charades')).status,'in_progress');
     assert.ok((await points('charades')).every(value => value === null));
     await submit('charades',10,'2 correct');
     assert.ok((await points('charades')).every(value => value === null));
+    assert.equal((await getActivity('charades')).status,'in_progress');
     await submit('charades',1,'12 correct / 2');
     await submit('charades',2,'12 / 1');
     assert.deepEqual(await points('charades'),[9,10,8,7,6,5,4,3,2,1]);
+    assert.equal((await getActivity('charades')).status,'completed');
     assert.equal((await snapshot()).display.leaderboard[0].points,17);
 
     for (const game of ['jenga','limbo','kahoot','reaction','fitness','tug']) {
+      if (game === 'jenga') {
+        await activity(game,'start');
+        await activity(game,'pause');
+        await save('display',{command:'activity',id:(await getActivity(game)).id});
+      }
       for (let team=1;team<=10;team++) await submit(game,team,game === 'fitness' ? `1 + 1 + ${team}` : team);
-      await activity(game,'start');
-      await activity(game,'complete');
+      const finished = await getActivity(game);
+      assert.equal(finished.status,'completed');
+      assert.ok(finished.ended_at);
+      assert.equal(finished.deadline,null);
+      assert.equal(finished.paused_seconds,null);
+      if (game === 'jenga') assert.equal((await snapshot()).display.activity.status,'completed');
       const expected = [1,2,3,4,5,6,7,8,9,10];
       assert.deepEqual(await points(game),['fitness','tug'].includes(game) ? expected.reverse() : expected);
     }
