@@ -1,3 +1,6 @@
+export const limboPlayCue = 'Dance and go under the bar';
+export const limboPlayRules = 'Everyone joins one long line. Take turns dancing under the bar without touching it or falling. Lower the bar between turns while it is safe to do so.';
+
 export const rootsGameRules = [
   {
     id: 'chants',
@@ -14,7 +17,7 @@ export const rootsGameRules = [
   {
     id: 'limbo',
     name: 'Limbo',
-    howToPlay: 'Choose three representatives. Each player must pass under the bar without touching it or falling.',
+    howToPlay: limboPlayRules,
     scoring: 'Earn 2 points for each successful pass.',
   },
   {

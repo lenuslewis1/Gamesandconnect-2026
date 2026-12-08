@@ -9,7 +9,7 @@ export const gameView = (gameId: string) => `games?game=${encodeURIComponent(gam
 const rootsGameResults: Readonly<Record<string,string>> = {
   chants: 'Enter the judges’ points from 0 to 10.',
   jenga: 'Enter the number of successful moves.',
-  limbo: 'Enter the team’s combined successful rounds.',
+  limbo: 'Enter the team’s total successful passes.',
   charades: 'Enter the number of correct guesses. The Charades player saves this automatically when a scored round ends.',
   kahoot: 'Enter the team’s final quiz score.',
   fitness: 'Enter push-up, plank and squat ranks as 2 + 4 + 1, or enter their combined rank total. Lower totals place higher.',

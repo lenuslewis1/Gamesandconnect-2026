@@ -17,25 +17,26 @@ const gameInstructions: Record<string, string> = {
 type Round = { team: Team; result: string | null; saved: boolean };
 type ReviewResult = (raw: string) => void;
 
-export function GameRound({ data, game, save, userId }: {
-  data: Snapshot; game: Game; save: Save; userId: string;
+export function GameRound({ data, game, save, userId, drawnTeam, onTurnFinished, nextLabel = 'Next team', showQuizTimer = true }: {
+  data: Snapshot; game: Game; save: Save; userId: string; drawnTeam?: Team; onTurnFinished?: () => void; nextLabel?: string; showQuizTimer?: boolean;
 }) {
   const confirm = useConfirm();
   const [teamNumber, setTeamNumber] = useState('');
   const [round, setRound] = useState<Round | null>(null);
-  const team = data.teams.find(item => String(item.number) === teamNumber);
+  const team = drawnTeam ?? data.teams.find(item => String(item.number) === teamNumber);
   const canScore = canSubmitGameScore(data,game,userId);
   const scores = new Map(data.scores.filter(score => score.game === game.id).map(score => [score.team,score]));
   const existing = team && scores.get(team.number);
   const hint = rootsResultHint(data.event.id,game.id);
   const canUseTeam = team && (!canScore || existing?.status !== 'approved');
-  const stageName = !round ? 'Select team' : round.saved ? 'Result saved' : round.result !== null ? 'Review result' : 'In play';
+  const stageName = !round ? drawnTeam ? 'Ready to play' : 'Select team' : round.saved ? 'Result saved' : round.result !== null ? 'Review result' : 'In play';
   useGameStage('round',round ? {heading:stageName,team:round.team.name} : undefined);
 
   function open(result: string | null) {
     if (canUseTeam) setRound({team,result,saved:false});
   }
   function nextTeam() {
+    if (onTurnFinished) return onTurnFinished();
     const next = data.teams.find(item => item.number !== team?.number && !scores.has(item.number));
     setTeamNumber(next ? String(next.number) : '');
     setRound(null);
@@ -43,24 +44,25 @@ export function GameRound({ data, game, save, userId }: {
 
   return <Panel title={`Run ${game.name}`} fullscreen>
     <div className="ecc-game-stage">
-      <header><strong>{round ? <TeamName team={round.team} /> : game.name}</strong><span>{stageName}</span></header>
+      <header><strong>{round || drawnTeam ? <TeamName team={round?.team ?? drawnTeam} /> : game.name}</strong><span>{stageName}</span></header>
       {!round ? <>
         <p>{Object.hasOwn(gameInstructions,game.id) ? gameInstructions[game.id] : 'Select a team and record its result.'}</p>
-        <Field label="Playing team"><select value={teamNumber} onChange={event => setTeamNumber(event.target.value)}>
+        {!drawnTeam && <Field label="Playing team"><select value={teamNumber} onChange={event => setTeamNumber(event.target.value)}>
           <option value="">Choose a team</option>
           {data.teams.map(item => <option key={item.number} value={item.number} disabled={canScore && scores.get(item.number)?.status === 'approved'}>
             {item.name}{scores.get(item.number)?.status === 'approved' ? ' · Points awarded' : ''}
           </option>)}
-        </select></Field>
-        {canScore && existing && <p>Saved result: {existing.raw}. Saving again replaces the unapproved result.</p>}
+        </select></Field>}
+        {canScore && existing && <p>Saved result: {existing.raw}. {existing.status === 'approved' ? 'Points awarded.' : 'Saving again replaces the unapproved result.'}</p>}
         {!canScore && <p>Practice session. Official results can be saved by scoring staff or the assigned facilitator.</p>}
         <div className="ecc-actions">
           <button className="ecc-primary" type="button" disabled={!canUseTeam} onClick={() => open(null)}>Start {game.id === 'tug' ? 'result entry' : 'team round'}</button>
           {canScore && existing && <button type="button" disabled={!canUseTeam} onClick={() => open(existing.raw)}>Edit saved result</button>}
+          {drawnTeam && !canUseTeam && <button type="button" onClick={nextTeam}>{nextLabel}</button>}
         </div>
       </> : round.saved ? <>
         <p role="status">{round.team.name}’s result is in the score sheet.</p>
-        <div className="ecc-actions"><button type="button" className="ecc-primary" onClick={nextTeam}>Next team</button></div>
+        <div className="ecc-actions"><button type="button" className="ecc-primary" onClick={nextTeam}>{nextLabel}</button></div>
       </> : round.result !== null ? <>
         {canScore && scores.get(round.team.number)?.status !== 'approved' ? <Form label="Save to score sheet" onSave={async values => {
           const raw = values.raw.trim();
@@ -71,9 +73,9 @@ export function GameRound({ data, game, save, userId }: {
           <TextField label="Result for score sheet" name="raw" value={round.result} required maxLength={500} />
           {hint && <p>{hint}</p>}
         </Form> : <p role="status">{round.result}{canScore ? ' · Points already awarded' : ' · Practice result'}</p>}
-        <div className="ecc-actions"><button type="button" onClick={nextTeam}>Close result</button></div>
+        <div className="ecc-actions"><button type="button" onClick={nextTeam}>{drawnTeam ? nextLabel : 'Close result'}</button></div>
       </> : <>
-        <RoundControls game={game} data={data} team={round.team} review={raw => setRound({...round,result:raw})} />
+        <RoundControls game={game} data={data} team={round.team} showQuizTimer={showQuizTimer} review={raw => setRound({...round,result:raw})} />
         <div className="ecc-actions"><button type="button" onClick={async () => {
           if (await confirm({title:'Discard this round?',description:'Any unsaved progress for this team will be lost.',action:'Discard round',destructive:true})) setRound(null);
         }}>Discard round</button></div>
@@ -82,7 +84,7 @@ export function GameRound({ data, game, save, userId }: {
   </Panel>;
 }
 
-function RoundControls({ game, data, team, review }: { game: Game; data: Snapshot; team: Team; review: ReviewResult }) {
+function RoundControls({ game, data, team, review, showQuizTimer }: { game: Game; data: Snapshot; team: Team; review: ReviewResult; showQuizTimer: boolean }) {
   const reps = data.representatives.filter(item => item.game === game.id && item.team === team.number);
   const names = (count: number, label: string) => Array.from({length:count},(_,i) => {
     return data.people.find(item => item.id === reps[i]?.person)?.full_name ?? `${label} ${i+1}`;
@@ -92,7 +94,7 @@ function RoundControls({ game, data, team, review }: { game: Game; data: Snapsho
     case 'limbo': return <LimboRound players={names(3,'Volunteer')} review={review} />;
     case 'reaction': return <ReactionRound players={names(5,'Player')} review={review} />;
     case 'fitness': return <FitnessRound teamCount={data.teams.length} review={review} />;
-    case 'kahoot': return <><RoundClock seconds={14*60} label="Quiz clock" />
+    case 'kahoot': return <>{showQuizTimer && <RoundClock seconds={14*60} label="Quiz clock" />}
       <NumberResult label="Final Kahoot score" min={0} max={999999999} review={review} /></>;
     case 'tug': return <NumberResult label="Official finishing place" min={1} max={data.teams.length} review={review} />;
     default: return <Form label="Review result" onSave={async values => { review(values.raw.trim()); return true; }}>

@@ -57,6 +57,12 @@ test('Roots event migration connects the registration roster and enforces event 
     assert.equal(agreed.items.filter(item => item.kind === 'awards').length,6);
     assert.ok(agreed.games.every(game => game.rules && game.equipment));
     await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261208221150_roots_limbo_single_line.sql',folder),'utf8'));
+    await as(users.lead);
+    const limbo = (await snapshot()).games.find(game => game.id === 'limbo');
+    assert.equal(limbo.representatives,0);
+    assert.match(limbo.rules,/one long line.*lower the bar between turns/i);
+    await db.exec('reset role');
     await db.exec(await readFile(new URL('20261208211141_roots_pre_game_team_setup.sql',folder),'utf8'));
     await as(users.lead);
     const prepared = await snapshot();
@@ -283,6 +289,20 @@ test('Roots event migration connects the registration roster and enforces event 
     await project('show',0,{state:'ready'});
     assert.equal(await projectGame(1,{heading:'Unexpected'}),false);
     assert.equal((await screen()).mode,'charades');
+
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261208221050_allow_game_team_wheel_projection.sql',folder),'utf8'));
+    await as(users.technical);
+    const wheelFrame = {heading:'Draw a team',wheel:{rotation:1440,drawn:[1,2]}};
+    for (const game of ['jenga','charades','kahoot','fitness','tug','reaction']) {
+      const {id} = await getActivity(game);
+      assert.equal(await projectGame(0,wheelFrame,id),true);
+      assert.deepEqual((await screen()).stage.wheel.teams.slice(0,3).map(team => team.dimmed),[true,true,false]);
+      assert.equal(await projectGame(1,{heading:'Ready to play',team:'Green'},id),true);
+      assert.equal((await screen()).stage.wheel,undefined);
+    }
+    const limboActivity = await getActivity('limbo');
+    await ballotRejects(() => projectGame(0,wheelFrame,limboActivity.id),/Invalid team wheel/);
     await db.exec('rollback');
 
     await as(null);

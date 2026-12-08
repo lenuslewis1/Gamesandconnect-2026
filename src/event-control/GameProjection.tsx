@@ -4,7 +4,7 @@ import { Monitor } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import type { GameDisplayFrame } from './model';
 
-const sources = ['charades','clock','play','round','chants','fixtures','ready'] as const;
+const sources = ['charades','clock','play','round','chants','draw','fixtures','ready'] as const;
 type Source = typeof sources[number];
 type Stages = Partial<Record<Source, string>>;
 type SetStage = (source: Source, stage?: string) => void;

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
-import { CharadesPlayer } from './CharadesPlayer';
 import { ChantsWorkspace, clearChantsSession } from './ChantsWorkspace';
 import { FixtureBallot } from './FixtureBallot';
 import { canSubmitGameScore, GameManagement } from './Games';
 import { GameRuleCopy } from './GameRuleCopy';
 import { GameRound } from './GameRound';
+import { GameTeamDraw } from './GameTeamDraw';
 import { GameProjection, useGameStage } from './GameProjection';
+import { LimboWorkspace } from './LimboWorkspace';
 import { OperationsList } from './Operations';
 import { controlPath, isLead, programme, rootEvent, statusLabels, type Game, type Save, type Snapshot } from './model';
 import { rootsGameRules } from './rootsGameRules';
@@ -71,8 +72,11 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
           onClick={() => void save('activity',{id:slot.id,command:'start'})}>Start game</button></div>}
         {game.id === 'chants' && <ChantsWorkspace data={data} game={game} save={save} userId={userId} />}
         {game.id === 'tug' && <FixtureBallot data={data} gameId={game.id} />}
-        {game.id === 'charades' ? <CharadesPlayer data={data} save={save} userId={userId} /> :
-          game.id !== 'chants' && <GameRound data={data} game={game} save={save} userId={userId} />}
+        {game.id === 'limbo' && (data.event.id === rootEvent
+          ? <LimboWorkspace data={data} game={game} status={slot?.status} save={save} userId={userId} />
+          : <GameRound data={data} game={game} save={save} userId={userId} />)}
+        {game.id === 'tug' && <GameRound data={data} game={game} save={save} userId={userId} />}
+        {!['chants','limbo','tug'].includes(game.id) && <GameTeamDraw data={data} game={game} save={save} userId={userId} />}
         <Panel title="Team results" actions={<div className="ecc-actions">
           {game.id === 'chants' && canSubmitGameScore(data,game,userId) &&
             <Link className="ecc-button" to={`${base}/scoring`}>Enter judges’ scores</Link>}
@@ -95,7 +99,6 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
         </Panel>
         {game.id === 'kahoot' && (lead || data.role === 'technical') && <OperationsList data={data} save={save} kind="quiz" />}
         {game.id === 'tug' && data.role !== 'technical' && <OperationsList data={data} save={save} kind="fixtures" />}
-        {game.id !== 'tug' && data.role !== 'technical' && <GameFixtureDraw data={data} gameId={game.id} />}
         <GameManagement game={game} data={data} save={save} userId={userId} />
       </GameRulesStep>
       </>}
@@ -125,10 +128,3 @@ function GameRulesStep({ game, rules, children }: {
   </div>;
 }
 
-function GameFixtureDraw({ data, gameId }: { data: Snapshot; gameId: string }) {
-  const [open, setOpen] = useState(false);
-  return <details className="ecc-game-fixtures" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary>Fixture draw</summary>
-    {open && <FixtureBallot data={data} gameId={gameId} />}
-  </details>;
-}

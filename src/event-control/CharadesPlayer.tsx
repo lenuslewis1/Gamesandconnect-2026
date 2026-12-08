@@ -24,7 +24,7 @@ type Round = {
   result?: 'time' | 'deck' | 'stopped';
 };
 
-export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: Save; userId: string }) {
+export function CharadesPlayer({ data, save, userId, drawnTeam, onTurnFinished }: { data: Snapshot; save: Save; userId: string; drawnTeam?: Team; onTurnFinished?: () => void }) {
   const roundSeconds = data.event.id === rootEvent ? 60 : 120;
   const stage = useRef<HTMLElement>(null);
   const picker = useRef<HTMLDialogElement>(null);
@@ -39,7 +39,7 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
   const items = data.items.filter(item => item.kind === 'charades');
   const game = data.games.find(item => item.id === 'charades');
   const canScore = game && canSubmitGameScore(data, game, userId);
-  const team = data.teams.find(item => String(item.number) === teamNumber);
+  const team = drawnTeam ?? data.teams.find(item => String(item.number) === teamNumber);
   const scores = new Map(data.scores.filter(item => item.game === game?.id).map(item => [item.team, item]));
   const existingScore = team && scores.get(team.number);
   const deck = decks.find(entry => entry.key === deckKey) ?? decks[0];
@@ -51,7 +51,7 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
   useGameStage('charades',round ? {
     heading:'Round finished',team:round.team.name,detail:`${round.correct} correct`,
     ...(current && {prompt_id:current.id,deadline:round.screenDeadline}),
-  } : {heading:'Ready to play'});
+  } : {heading:'Ready to play',team:drawnTeam?.name});
 
   const advance = useCallback((expected: Round, correct: boolean) => {
     const now = performance.now();
@@ -101,8 +101,8 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
     void saveRound(round);
   }, [round, saveRound]);
 
-  function start(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function start(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     if (!team || !cards.length || (canScore && existingScore?.status === 'approved')) return;
     picker.current?.close();
     for (let position = cards.length - 1; position > 0; position--) {
@@ -150,7 +150,7 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
       </select></Field>
     </div>
     <section ref={stage} className="ecc-charades-stage ecc-activity-fullscreen" aria-label="Charades actor screen">
-      <header><span>Charades · {deck.label}{round && ` · ${round.team.name}`}</span>
+      <header><span>Charades · {deck.label}{(round || drawnTeam) && ` · ${round?.team.name ?? drawnTeam?.name}`}</span>
         <div className="ecc-charades-score">
           <span role="timer" aria-label="Time remaining">{round?.result === 'time' ? '0:00' : clock}</span>
           <span>{round?.correct ?? 0} correct</span>
@@ -172,7 +172,9 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
           {seconds > 0 && <button onClick={() => setPlaying(!playing)}>{playing ? <Pause size={17} /> : <Play size={17} />}
             {playing ? 'Pause auto advance' : 'Resume auto advance'}</button>}
           <button onClick={end}>End round</button>
-        </> : <button className="ecc-primary" onClick={() => { setTeamNumber(''); picker.current?.showModal(); }}
+        </> : drawnTeam && (round?.result || (canScore && existingScore?.status === 'approved')) ?
+          (!round?.scoreGame || saveStatus === 'saved') && <button className="ecc-primary" onClick={onTurnFinished}>Back to wheel</button>
+          : <button className="ecc-primary" onClick={() => { if (drawnTeam) start(); else { setTeamNumber(''); picker.current?.showModal(); } }}
           disabled={!cards.length || !data.teams.length || saveStatus === 'saving' || saveStatus === 'failed'}><Play size={17} />
           {round?.result ? 'Start new round' : `Start ${roundSeconds / 60}-minute round`}</button>}
       </div>
@@ -181,7 +183,7 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
         {saveStatus === 'saved' && <p>{round.team.name}’s result is in the score sheet.</p>}
         {saveStatus === 'failed' && <><p>Couldn’t save {round.team.name}’s score.</p><div className="ecc-actions">
           <button onClick={() => void saveRound(round)}>Retry saving score</button>
-          <button onClick={reset}>Discard unsaved score</button>
+          <button onClick={onTurnFinished ?? reset}>Discard unsaved score</button>
         </div></>}
         {!round.scoreGame && <p>Practice round</p>}
       </div>}

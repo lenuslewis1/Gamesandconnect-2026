@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Shuffle } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useGameStage } from './GameProjection';
+import { TeamWheelDraw } from './TeamWheelDraw';
 import { isLead, teamFor, type Snapshot } from './model';
 import { Empty, Panel, TeamName } from './ui';
 
 type Pairing = { first: number; second: number | null; winner: number | null };
 type Ballot = { revision: number; rounds: Pairing[][] };
-type Preview = { revision: number; teams: number[]; ready: boolean };
+type Preview = { revision: number; teams: number[] };
 type Change = { operation: 'publish_round'; teams: number[]; revision: number }
   | { operation: 'record_winner'; match: number; winner: number; revision: number };
 
@@ -52,16 +53,16 @@ function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
     onError: () => void ballot.refetch(),
   });
   const currentPreview = preview?.revision === ballot.data?.revision ? preview : null;
-  useEffect(() => {
-    if (!currentPreview || currentPreview.ready) return;
-    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 1800;
-    const timer = window.setTimeout(() => setPreview({ ...currentPreview, ready: true }), delay);
-    return () => window.clearTimeout(timer);
-  }, [currentPreview]);
 
   const latestRound = ballot.data?.rounds.at(-1);
   const winner = latestRound?.length === 1 ? teamFor(data.teams,latestRound[0].winner) : undefined;
-  useGameStage('fixtures',latestRound ? {
+  useGameStage('fixtures',currentPreview && currentPreview.teams.length > 0 ? {
+    heading:'Matchups drawn',
+    lines:currentPreview.teams.flatMap((number,index,order) => index%2 ? [] : [
+      order[index+1] === undefined ? `${teamFor(data.teams,number)?.name} · Bye` :
+        `${teamFor(data.teams,number)?.name} vs ${teamFor(data.teams,order[index+1])?.name}`,
+    ]),
+  } : latestRound ? {
     heading:winner ? 'Winner' : roundTitle(latestRound,ballot.data!.rounds.length-1),
     team:winner?.name,
     lines:latestRound.map(pair => {
@@ -88,31 +89,33 @@ function GameBallot({ data, gameId }: { data: Snapshot; gameId: string }) {
   const waiting = latest?.some(pair => pair.winner === null);
   const champion = latest?.length === 1 ? latest[0].winner : null;
   const drawTitle = eligible.length === 2 ? 'Final' : `Round ${rounds.length + 1}`;
+  const undrawn = currentPreview ? eligible.filter(number => !currentPreview.teams.includes(number)) : [];
+  const ready = currentPreview !== null && undrawn.length === 0;
+  const first = currentPreview && currentPreview.teams.length%2 ? teamFor(data.teams,currentPreview.teams.at(-1)) : undefined;
+  const previewPairs = currentPreview?.teams.flatMap((number,index,order) => index%2 || (!ready && order[index+1] === undefined) ? [] : [{
+    first:number,second:order[index+1] ?? null,winner:null,
+  }]) ?? [];
 
   function draw() {
-    const shuffled = [...eligible];
-    for (let position = shuffled.length - 1; position > 0; position--) {
-      const swap = Math.floor(Math.random() * (position + 1));
-      [shuffled[position], shuffled[swap]] = [shuffled[swap], shuffled[position]];
-    }
-    setPreview({ revision, teams: shuffled, ready: false });
+    setPreview({revision,teams:[]});
     change.reset();
   }
 
   return <div className="ecc-ballot">
-    {currentPreview && !currentPreview.ready && <div className="ecc-ballot-loader" role="status">
-      <span className="ecc-ballot-spinner" aria-hidden="true"><Shuffle size={32} /></span>
-      <p>Drawing {drawTitle} matchups…</p>
-    </div>}
-    {currentPreview?.ready && <section className="ecc-ballot-round ecc-ballot-reveal" aria-label="Draw preview">
+    {currentPreview && <section className="ecc-ballot-round ecc-ballot-reveal" aria-label="Draw preview">
       <h3>{drawTitle} draw preview</h3>
-      <Pairings data={data} pairs={currentPreview.teams.flatMap((first, index, order) => index % 2 ? [] : [{
-        first, second: order[index + 1] ?? null, winner: null,
-      }])} />
+      {!ready && <TeamWheelDraw key={revision} teams={data.teams} eligible={undrawn} first={first}
+        title={first ? 'Draw the opponent' : 'Draw the first team'}
+        label={first ? 'Spin for opponent' : 'Spin for first team'} onDraw={number => {
+          const order = [...currentPreview.teams,number];
+          const left = undrawn.filter(team => team !== number);
+          if (order.length%2 === 0 && left.length === 1) order.push(left[0]);
+          setPreview({revision,teams:order});
+        }} />}
+      {previewPairs.length > 0 && <Pairings data={data} pairs={previewPairs} />}
       <div className="ecc-actions">
-        <button className="ecc-primary" disabled={change.isPending} onClick={() =>
-          change.mutate({ operation: 'publish_round', revision, teams: currentPreview.teams })}>{change.isPending ? 'Saving…' : 'Save matchups'}</button>
-        <button disabled={change.isPending} onClick={draw}><Shuffle size={17} /> Redraw preview</button>
+        {ready && <button className="ecc-primary" disabled={change.isPending} onClick={() =>
+          change.mutate({ operation: 'publish_round', revision, teams: currentPreview.teams })}>{change.isPending ? 'Saving…' : 'Save matchups'}</button>}
         <button disabled={change.isPending} onClick={() => setPreview(null)}>Discard preview</button>
       </div>
     </section>}
