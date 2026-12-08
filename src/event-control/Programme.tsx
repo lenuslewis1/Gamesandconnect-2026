@@ -2,12 +2,14 @@ import { useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, CirclePlay, Clock3 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useNow } from './api';
+import { useConfirm } from './ConfirmDialog';
 import { FullscreenButton } from './FullscreenButton';
 import { controlPath, displayPath, duration, gameView, isLead, programme, remaining, rootEvent, rootsResultHint, rootsTeamSetupId, statusLabels, teamSetupInstructions, time, timeInput, type Activity, type Save, type Snapshot } from './model';
 import { Empty, Field, Form, NoteField, Panel, TextField } from './ui';
 
 export function Programme({ data, save }: { data: Snapshot; save: Save }) {
   const navigate = useNavigate();
+  const confirm = useConfirm();
   const lead = isLead(data.role);
   const technical = data.role === 'technical';
   const { active, next } = programme(data.activities);
@@ -57,7 +59,9 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
               </>}
               {(lead || technical) && running && <button onClick={() => action(activity.status === 'paused' ? 'resume' : 'pause')}>{activity.status === 'paused' ? 'Resume' : 'Pause'}</button>}
               {lead && running && <button className="ecc-primary" onClick={() => action('complete')}>Complete</button>}
-              {lead && (running || awaiting) && <button onClick={() => { if (window.confirm('Skip ' + activity.title + '?')) action('skip'); }}>Skip</button>}
+              {lead && (running || awaiting) && <button type="button" onClick={async () => {
+                if (await confirm({title:'Skip this activity?',description:activity.title,action:'Skip activity',destructive:true})) action('skip');
+              }}>Skip</button>}
               {(lead || technical) && <button onClick={() => activity.game
                 ? reviewRules(activity.game)
                 : void save('display', { id: activity.id, command: 'activity' })}>
@@ -161,14 +165,17 @@ export function LiveControl({ data }: { data: Snapshot }) {
 }
 
 export function DisplayControl({ data, save }: { data: Snapshot; save: Save }) {
+  const confirm = useConfirm();
   const canPublish = isLead(data.role) || data.role === 'technical';
   return <Panel title="Audience display" actions={<a className="ecc-button ecc-primary" href={displayPath + '/' + data.event.id} target="_blank" rel="noreferrer">Open live display ↗</a>}>
     <p className="ecc-muted">On screen · {data.display && data.display.mode !== 'idle' ? data.display.mode : 'Standing by'}</p>
     {canPublish && <>
       <div className="ecc-actions">
         <button onClick={() => void save('display', { command: 'leaderboard' })}>Publish approved leaderboard</button>
-        {isLead(data.role) && <button onClick={() => {
-          if (window.confirm('Publish the current approved scores as final results?')) void save('display', { command: 'final' });
+        {isLead(data.role) && <button type="button" onClick={async () => {
+          if (await confirm({title:'Publish final results?',description:'The audience display will show the current approved scores as final.',action:'Publish final results'})) {
+            void save('display', { command: 'final' });
+          }
         }}>Publish final results</button>}
         <button onClick={() => void save('display', { command: 'clear' })}>Clear display</button>
       </div>

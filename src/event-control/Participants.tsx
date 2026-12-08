@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Download, Printer, Search, UserRoundCheck } from 'lucide-react';
 import { getPrivateDetails } from './api';
+import { useConfirm } from './ConfirmDialog';
 import { isClerk, isLead, participantExport, previewAllocation, standings, teamFor, time, usesCheckIn, type Person, type RegistrationDetails, type Save, type Snapshot } from './model';
 import { Empty, Field, Form, Panel, TeamName, TextField } from './ui';
 
@@ -90,6 +91,7 @@ export function Participants({ data, save, checkIn = false }: { data: Snapshot; 
 function unique(values: string[]): [string, string][] { return [...new Set(values)].sort().map(value => [value,value]); }
 
 function PersonDetails({ person, data, save, checkIn }: { person: Person; data: Snapshot; save: Save; checkIn: boolean }) {
+  const confirm = useConfirm();
   const checkInEnabled = usesCheckIn(data.event.id);
   const [privateDetails, setPrivateDetails] = useState<RegistrationDetails | null>(null);
   const [privateError, setPrivateError] = useState('');
@@ -105,8 +107,10 @@ function PersonDetails({ person, data, save, checkIn }: { person: Person; data: 
     {checkInEnabled && isClerk(data.role) && !person.checked_at && <button className="ecc-primary" onClick={() => void save('check_in', { person: person.id })}>
       <UserRoundCheck size={17} /> Confirm check-in for {person.full_name}
     </button>}
-    {checkInEnabled && isLead(data.role) && person.checked_at && <button onClick={() => {
-      if (window.confirm('Reverse check-in for ' + person.full_name + '?')) void save('undo_check_in', { person: person.id });
+    {checkInEnabled && isLead(data.role) && person.checked_at && <button type="button" onClick={async () => {
+      if (await confirm({title:`Reverse check-in for ${person.full_name}?`,action:'Reverse check-in'})) {
+        void save('undo_check_in', { person: person.id });
+      }
     }}>Reverse check-in</button>}
     {!checkIn && <dl className="ecc-definition">
       <div><dt>Registration RSVP</dt><dd>{person.attendance ?? 'Unrecorded'}</dd></div>

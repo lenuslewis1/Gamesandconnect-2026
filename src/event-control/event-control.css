@@ -10,6 +10,13 @@
 .ecc button:disabled { opacity:.52; cursor:not-allowed; }
 .ecc .ecc-primary { background:var(--ecc-lime); border-color:var(--ecc-lime); font-weight:650; color:var(--ecc-forest); }
 .ecc .ecc-primary:hover { border-color:var(--ecc-forest); }
+.ecc .ecc-confirm-dialog { box-sizing:border-box; width:min(29rem,calc(100% - 2rem)); max-height:calc(100dvh - 2rem); overflow:auto; margin:auto; padding:clamp(1.15rem,4vw,1.6rem); border:1px solid var(--ecc-line); border-radius:14px; background:var(--ecc-white); color:var(--ecc-ink); box-shadow:0 18px 55px #07191140; }
+.ecc .ecc-confirm-dialog::backdrop { background:#0719119e; }
+.ecc .ecc-confirm-dialog h2 { font-size:1.4rem; overflow-wrap:anywhere; }
+.ecc .ecc-confirm-dialog p { margin-top:.55rem; color:var(--ecc-muted); overflow-wrap:anywhere; }
+.ecc .ecc-confirm-dialog .ecc-actions { justify-content:flex-end; margin-top:1.35rem; }
+.ecc .ecc-danger { background:#962d28; border-color:#962d28; color:white; font-weight:650; }
+.ecc .ecc-danger:hover { background:#79211e; border-color:#79211e; }
 .ecc :focus-visible { outline:2px solid var(--ecc-forest); outline-offset:3px; }
 .ecc input:not([type=checkbox]):not([type=color]),.ecc select,.ecc textarea { width:100%; min-height:43px; border:1px solid #cdd7cd; border-radius:7px; background:white; padding:.5rem .75rem; color:var(--ecc-ink); font:inherit; }
 .ecc input[type=checkbox] { accent-color:var(--ecc-forest); width:18px; height:18px; flex:0 0 auto; }

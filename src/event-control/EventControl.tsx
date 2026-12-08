@@ -7,6 +7,7 @@ import { isAllowedAdminEmail } from '@/lib/adminAccess';
 import { supabase } from '@/lib/supabase';
 import KeyRootsRegistrations from '@/pages/admin/KeyRootsRegistrations';
 import { saveEvent, useEventData } from './api';
+import { ConfirmProvider } from './ConfirmDialog';
 import { Leaderboard, Scoring } from './Games';
 import { GameWorkspace } from './GameWorkspace';
 import { liveRootsPreview, RegistrationCountSource } from './LiveRegistrationCount';
@@ -204,7 +205,7 @@ function EventPicker({ userId, eventKey }: { userId: string; eventKey: string })
 const saveMessages: Record<string,string> = {
   check_in: 'Participant checked in.', undo_check_in: 'Check-in reversed.', walk_in: 'Walk-in registered and checked in.',
   allocate: 'Team assignments published.', submit_score: 'Result saved.', review_score: 'Score decision saved.', record_score_points: 'Championship points saved.',
-  display: 'Audience display updated.', create_event: 'Event created.',
+  display: 'Audience display updated.', create_event: 'Event created.', reset_scores: 'Scores reset.',
 };
 function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: string; view?: string; refresh: () => Promise<unknown> }) {
   const location = useLocation();
@@ -287,7 +288,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
           </Link>}
         </div></header>
         {feedback}
-        <PanelNotice.Provider value={feedback}>
+        <ConfirmProvider key={module.key}><PanelNotice.Provider value={feedback}>
         <div className="ecc-sections" key={module.key}>
           {module.key === 'dashboard' && <Dashboard data={data} save={save} userId={userId} go={next => navigate(pathFor(event.id,next))}
             liveRoster={rehearsal && event.id === rootEvent} />}
@@ -305,7 +306,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
           {(module.key === 'equipment' || module.key === 'awards') &&
             <OperationsList data={data} save={save} kind={module.key} />}
         </div>
-        </PanelNotice.Provider>
+        </PanelNotice.Provider></ConfirmProvider>
       </div>
     </main>
   </div>;

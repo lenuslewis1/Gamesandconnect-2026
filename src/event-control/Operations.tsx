@@ -1,4 +1,5 @@
 import { ClipboardCheck, Gamepad2, Megaphone, MonitorUp, Play, Radio, Trophy, UserCheck, Users, UsersRound } from 'lucide-react';
+import { useConfirm } from './ConfirmDialog';
 import { counts, date, displayPath, downloadCsv, gameView, isLead, participantExport, programme, roleLabels, standings, time, timeInput, usesCheckIn, type ItemKind, type Role, type Save, type Snapshot } from './model';
 import { Bars, Empty, Field, Form, NoteField, Panel, TextField } from './ui';
 import { LiveControl } from './Programme';
@@ -104,6 +105,7 @@ export function OperationsList({ data, save, kind }: { data: Snapshot; save: Sav
 
 const staffRoles = (Object.keys(roleLabels) as Role[]).filter(role => role !== 'super_admin');
 export function Facilitators({ data, save, userId }: { data: Snapshot; save: Save; userId: string }) {
+  const confirm = useConfirm();
   const mine = data.staff.find(member => member.user_id === userId);
   const lead = isLead(data.role);
   return <>
@@ -114,8 +116,9 @@ export function Facilitators({ data, save, userId }: { data: Snapshot; save: Sav
           <p>{data.activities.filter(activity => activity.facilitator === member.user_id).map(activity => activity.title).join(' · ')}</p>
         </div>
         <span className={'ecc-pill' + (member.ready ? ' ecc-pill-green' : '')}>{member.ready ? 'Ready' : 'Pending'}</span>
-        {lead && <button onClick={() => {
-          if (window.confirm('Remove event access and clear assignments for ' + member.name + '?')) void save('remove_staff', { user_id: member.user_id });
+        {lead && <button type="button" onClick={async () => {
+          if (await confirm({title:`Remove access for ${member.name}?`,description:'This also clears their event assignments.',
+            action:'Remove access',destructive:true})) void save('remove_staff', { user_id: member.user_id });
         }}>Remove access</button>}
       </li>)}</ul>
       {!data.staff.length && <Empty>No event staff assigned.</Empty>}

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useConfirm } from './ConfirmDialog';
 import { canSubmitGameScore } from './Games';
 import { useGameStage } from './GameProjection';
 import { duration, rootsResultHint, type Game, type Save, type Snapshot, type Team } from './model';
@@ -19,6 +20,7 @@ type ReviewResult = (raw: string) => void;
 export function GameRound({ data, game, save, userId }: {
   data: Snapshot; game: Game; save: Save; userId: string;
 }) {
+  const confirm = useConfirm();
   const [teamNumber, setTeamNumber] = useState('');
   const [round, setRound] = useState<Round | null>(null);
   const team = data.teams.find(item => String(item.number) === teamNumber);
@@ -72,8 +74,8 @@ export function GameRound({ data, game, save, userId }: {
         <div className="ecc-actions"><button type="button" onClick={nextTeam}>Close result</button></div>
       </> : <>
         <RoundControls game={game} data={data} team={round.team} review={raw => setRound({...round,result:raw})} />
-        <div className="ecc-actions"><button type="button" onClick={() => {
-          if (window.confirm('Discard this unsaved round?')) setRound(null);
+        <div className="ecc-actions"><button type="button" onClick={async () => {
+          if (await confirm({title:'Discard this round?',description:'Any unsaved progress for this team will be lost.',action:'Discard round',destructive:true})) setRound(null);
         }}>Discard round</button></div>
       </>}
     </div>

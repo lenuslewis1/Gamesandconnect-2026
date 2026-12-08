@@ -185,6 +185,28 @@ test('Roots event migration connects the registration roster and enforces event 
     assert.equal((await snapshot()).audit.filter(row => row.action === 'auto_award_points').length,9);
 
     await db.exec('reset role');
+    const resetMigration = '20261208212135_event_score_resets.sql';
+    await db.exec(await readFile(new URL(resetMigration,folder),'utf8'));
+    const resetScores = payload => db.query('select public.event_ops_reset_scores($1,$2)',[event,payload]);
+    const expectedScores = scores => scores.map(({game,team,updated_at}) => ({game,team,updated_at}));
+    await as(users.lead);
+    const drawScore = (await gameScores('jenga')).find(score => score.team === 1);
+    const singleReset = {scope:'score',game:'jenga',team:1,expected:expectedScores([drawScore])};
+    await as(null);
+    await ballotRejects(() => resetScores(singleReset),/permission denied/);
+    await as(users.judge);
+    await ballotRejects(() => resetScores(singleReset),/only an event lead/i);
+    await as(users.lead);
+    await ballotRejects(() => resetScores({...singleReset,expected:[]}),/scores changed/i);
+    await resetScores(singleReset);
+    assert.equal((await gameScores('jenga')).length,9);
+    assert.ok((await points('jenga')).every(value => value === null));
+    assert.equal((await getActivity('jenga')).status,'completed');
+    assert.equal((await snapshot()).display.activity.status,'completed');
+    await submit('jenga',1,11);
+    assert.deepEqual(await points('jenga'),[10,1,2,3,4,5,6,7,8,9]);
+
+    await db.exec('reset role');
     await db.exec(await readFile(new URL('20261208110421_charades_live_display.sql',folder),'utf8'));
     const projectionKey = '31000000-0000-4000-8000-000000000001';
     const project = async (command,sequence,payload = {}) => (await db.query(
@@ -355,7 +377,7 @@ test('Roots event migration connects the registration roster and enforces event 
 
     await db.exec('reset role');
     for (const migration of ['20261207152020_roots_automatic_game_points.sql',
-      '20261208132553_auto_complete_roots_activities_on_final_result.sql','20261208210013_score_sheet_manual_points.sql']) {
+      '20261208132553_auto_complete_roots_activities_on_final_result.sql','20261208210013_score_sheet_manual_points.sql',resetMigration]) {
       await db.exec(await readFile(new URL(migration,folder),'utf8'));
     }
     const recordPoints = payload => db.query('select public.event_ops_record_score_points($1,$2)',[event,payload]);
@@ -379,5 +401,16 @@ test('Roots event migration connects the registration roster and enforces event 
     await recordPoints({...entry,points:0,updated_at:recorded.updated_at,note:'Score correction'});
     assert.equal((await gameScores('charades'))[0].points,0);
     assert.equal((await screen()).leaderboard.find(team => team.name==='Blue').points,0);
+    await as(users.lead);
+    await resetScores({scope:'game',game:'charades',expected:expectedScores(await gameScores('charades'))});
+    assert.deepEqual(await gameScores('charades'),[]);
+    const beforeReset = (await snapshot()).scores;
+    assert.ok(beforeReset.length);
+    await save('display',{command:'final'});
+    await resetScores({scope:'event',expected:expectedScores(beforeReset)});
+    assert.deepEqual((await snapshot()).scores,[]);
+    assert.equal((await screen()).final,false);
+    assert.ok((await screen()).leaderboard.every(team => team.points === 0));
+    assert.equal((await snapshot()).audit.filter(row => row.action === 'reset_scores').length,2);
   } finally { await db.close(); }
 });
