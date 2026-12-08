@@ -120,6 +120,15 @@ export default function KeyRootsRegistrations({ live = false }: { live?: boolean
   });
 
   const term = search.trim().toLowerCase();
+  const organisationTotals = new Map([
+    ['Key Architectural', 0],
+    ['Roots Hospitality International', 0],
+    ['Other / Invited Guest', 0],
+  ]);
+  for (const row of data ?? []) {
+    const organisation = row.organisation === 'Key Architects' ? 'Key Architectural' : row.organisation;
+    organisationTotals.set(organisation, (organisationTotals.get(organisation) ?? 0) + 1);
+  }
   const visibleRows = (data ?? []).filter(row => [row.full_name, row.organisation, row.department]
     .some(value => value.toLowerCase().includes(term)));
 
@@ -135,6 +144,16 @@ export default function KeyRootsRegistrations({ live = false }: { live?: boolean
         <RefreshCw aria-hidden="true" className={`mr-2 h-4 w-4 ${isFetching ? 'motion-safe:animate-spin' : ''}`} /> Refresh
       </Button>
     </header>
+
+    {data && <section aria-labelledby="key-roots-organisation-totals" className="mt-6 rounded-xl border border-[#dfe8e1] bg-white p-4 sm:p-6">
+      <h2 id="key-roots-organisation-totals" className="!font-sans !text-lg !font-semibold !tracking-normal">Registrations by organisation</h2>
+      <dl className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {[...organisationTotals].map(([organisation, total]) => <div key={organisation} className="rounded-lg bg-[#f5f9f4] p-3">
+          <dt className="text-sm text-[#597064]">{organisation}</dt>
+          <dd className="mt-1 text-2xl font-semibold tabular-nums">{total}</dd>
+        </div>)}
+      </dl>
+    </section>}
 
     <div className="mt-6 overflow-hidden rounded-xl border border-[#dfe8e1] bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2ebe2] px-4 py-4 sm:px-6">

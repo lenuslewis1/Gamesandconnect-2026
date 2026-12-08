@@ -4,8 +4,6 @@ import PageHeader from '@/components/layout/PageHeader';
 import SEOHead from '@/components/seo/SEOHead';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/lib/supabase';
-import { GameRuleCopy } from '../../event-control/GameRuleCopy';
-import { rootsGameRules } from '../../event-control/rootsGameRules';
 
 const title = 'Roots Connect & Celebrate 2026';
 const eventDetails = 'Wednesday, 9 December 2026 · The Conclave, Osu';
@@ -125,15 +123,6 @@ export default function RootsRegistration() {
           Games &amp; Connect will assign teams ahead of the event. Please select your organisation and enter your department when registering, and submit one registration per person.
         </p>
         <a className="gc-button" href="#registration">Register for Roots Connect</a>
-      </section>
-      <section className="gc-roots-form gc-roots-rules" aria-labelledby="game-rules">
-        <h2 id="game-rules">Game Rules &amp; Scoring</h2>
-        {rootsGameRules.map(rules => (
-          <details key={rules.id}>
-            <summary>{rules.name}</summary>
-            <GameRuleCopy rules={rules} />
-          </details>
-        ))}
       </section>
       <section className="gc-roots-form" aria-labelledby="registration">
         <h2 id="registration" tabIndex={-1}>{title} – Participant Registration</h2>

@@ -138,10 +138,6 @@
   font-size: clamp(28px, 5vw, 38px);
   scroll-margin-top: 110px;
 }
-.gc-roots-rules details { border-bottom: 1px solid var(--line); }
-.gc-roots-rules summary { padding: 12px 0; cursor: pointer; font-weight: 600; }
-.gc-roots-rules details p { margin: 0 0 12px; }
-.gc-roots-rules summary:focus-visible { outline: 2px solid var(--forest); outline-offset: 3px; }
 .gc-roots-form fieldset { min-inline-size: 0; }
 .gc-roots-form-fields { margin-top: 28px; }
 .gc-roots-form-section + .gc-roots-form-section { margin-top: 30px; }
