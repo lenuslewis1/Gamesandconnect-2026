@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { ChantsWheel } from './ChantsWheel';
 import { useDisplay, useNow } from './api';
+import { fitnessExercises } from './fitnessExercises';
 import { duration, remaining, rootEvent, rootsTeamSetupId, statusLabels, teamSetupInstructions } from './model';
 import { Dot, EventBrand } from './ui';
 import './event-control.css';
@@ -13,6 +14,8 @@ export default function AudienceDisplay() {
   const activity = data?.activity;
   const teamSetup = eventKey === rootEvent && activity?.id === rootsTeamSetupId;
   const stage = activity && !['completed','skipped','paused'].includes(activity.status) ? data?.stage : undefined;
+  const fitnessExercise = stage && fitnessExercises.find(({name}) =>
+    stage.heading === `${name} timer` || stage.heading.startsWith(`${name} · `));
   const stageSeconds = stage?.deadline ? Math.max(0,Math.ceil((Date.parse(stage.deadline)-now)/1000)) : stage?.seconds;
   const prompt = stageSeconds && stageSeconds > 0 ? stage?.prompt : undefined;
   const charades = data?.charades;
@@ -22,17 +25,21 @@ export default function AudienceDisplay() {
     <Helmet><title>{data?.event ? data.event + ' | Live Display' : 'Games & Connect | Live Display'}</title><meta name="robots" content="noindex, nofollow" /></Helmet>
     <header><EventBrand />{data && <span className="ecc-audience-event">{data.event}</span>}</header>
     <div className="ecc-audience-body">
-      {data?.mode === 'activity' && activity && stage ? <>
-        <p>{activity.title}{stage.team ? ` · ${stage.team}` : ''}</p>
-        <h1>{prompt || stage.heading}</h1>
-        {stage.wheel && <ChantsWheel rotation={stage.wheel.rotation} teams={stage.wheel.teams} />}
-        {stageSeconds !== undefined && (!stage.prompt || prompt) &&
-          <strong className="ecc-screen-clock" role="timer" aria-label="Time remaining">{duration(stageSeconds)}</strong>}
-        {stage.detail && <p className="ecc-audience-stage-detail">{stage.detail}</p>}
-        {!!stage.lines?.length && <ul className="ecc-audience-stage-lines">
-          {stage.lines.map((line,index) => <li key={index}>{line}</li>)}
-        </ul>}
-      </> : data?.mode === 'activity' && activity ? <>
+      {data?.mode === 'activity' && activity && stage ? <div className={fitnessExercise ? 'ecc-audience-exercise' : undefined}>
+        <div>
+          <p>{activity.title}{stage.team ? ` · ${stage.team}` : ''}</p>
+          <h1>{prompt || stage.heading}</h1>
+          {stage.wheel && <ChantsWheel rotation={stage.wheel.rotation} teams={stage.wheel.teams} />}
+          {stageSeconds !== undefined && (!stage.prompt || prompt) &&
+            <strong className="ecc-screen-clock" role="timer" aria-label="Time remaining">{duration(stageSeconds)}</strong>}
+          {stage.detail && <p className="ecc-audience-stage-detail">{stage.detail}</p>}
+          {!!stage.lines?.length && <ul className="ecc-audience-stage-lines">
+            {stage.lines.map((line,index) => <li key={index}>{line}</li>)}
+          </ul>}
+        </div>
+        {fitnessExercise && <img className="ecc-audience-exercise-photo"
+          src={`/assets/games-connect/fitness/${fitnessExercise.id}.webp`} alt={fitnessExercise.alt} />}
+      </div> : data?.mode === 'activity' && activity ? <>
         <p>{statusLabels[activity.status]}</p><h1>{activity.title}</h1>
         {['in_progress','paused'].includes(activity.status) && <strong className="ecc-screen-clock" role="timer" aria-label="Time remaining">{duration(remaining(activity,now))}</strong>}
         {teamSetup && !['completed','skipped'].includes(activity.status) && <p className="ecc-audience-stage-detail">{teamSetupInstructions}</p>}

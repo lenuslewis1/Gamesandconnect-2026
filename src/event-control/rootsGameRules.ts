@@ -35,8 +35,8 @@ export const rootsGameRules = [
   {
     id: 'fitness',
     name: 'Corporate Fitness Challenge',
-    howToPlay: 'Choose three representatives to compete in push-ups, squats and plank holds.',
-    scoring: 'Earn 1 point for each correctly completed push-up or squat, and 2 points for every full 10 seconds of a valid plank hold.',
+    howToPlay: 'Nominate one different volunteer per team for each exercise: push-ups, squats and plank. Two teams compete at a time. Both nominees start together. Keep doing valid push-ups or squats until one nominee stops or loses form. In plank, the longer valid hold wins.',
+    scoring: 'The winner advances to the next round of that exercise. Earn 1 championship point per valid push-up or squat and 2 points per full 10 seconds of a valid plank hold.',
   },
   {
     id: 'tug',

@@ -46,7 +46,8 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
     const teamName = teamNumber === undefined ? undefined : teamFor(data.teams,teamNumber)?.name;
     const target = teamName ? `${teamName}’s result for ${gameName}` :
       gameName ? `all results for ${gameName}` : 'all results for this event';
-    const ranking = scope === 'score' && gameId && gameId !== 'chants' && rootsResultHint(data.event.id,gameId)
+    const ranking = scope === 'score' && gameId && gameId !== 'chants' && data.event.id === rootEvent &&
+      data.scores.some(score => score.game === gameId && score.note === 'Championship points awarded automatically.')
       ? ' Automatic points for that game will recalculate once replacement results are saved.' : '';
     if (!await confirm({title:`Reset ${target}?`,description:`This removes saved results and championship points.${ranking}`,
       action:'Reset scores',destructive:true})) return false;
@@ -73,7 +74,7 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
       </Form>
     </details>}>
     <p className="ecc-muted">Approved championship points · {data.event.points_cap} maximum per team{review && ' · Select a team’s game cell to enter points'}</p>
-    {data.event.id === rootEvent && <p className="ecc-muted">Championship points are awarded automatically once every team’s valid result is saved and any ties are resolved. If an activity has already been marked complete, saving the remaining results also awards points.</p>}
+    {data.event.id === rootEvent && <p className="ecc-muted">Game points post as soon as the result is saved. Placement points post after every team’s result and any tie-breaks are recorded.</p>}
     {!games.length || !data.teams.length ? <Empty>Add games and teams to start scoring.</Empty> : <>
       <div className="ecc-score-grid" role="region" aria-label="Team scores by game" tabIndex={0}>
         <table>
@@ -112,7 +113,7 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
           <Field label="Championship points"><input name="points" type="number" min={0} max={data.event.points_cap} step={1} required defaultValue={result?.points ?? ''} /></Field>
           {!result && <>
             <TextField label="Raw result (optional)" name="raw" maxLength={500} />
-            {resultHint && <p className="ecc-muted">Include the raw result if the game should still rank the other teams automatically. {resultHint}</p>}
+            {resultHint && <p className="ecc-muted">{resultHint}</p>}
           </>}
           <NoteField label={result?.status === 'approved' ? 'Reason for adjustment' : 'Note (optional)'} name="note" required={result?.status === 'approved'} maxLength={500} />
         </Form>}

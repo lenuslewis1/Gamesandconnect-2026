@@ -178,6 +178,53 @@ test('Roots event migration connects the registration roster and enforces event 
     await db.exec('rollback to second_chance_draw; release second_chance_draw');
 
     await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261208221617_roots_fitness_knockout.sql',folder),'utf8'));
+    await db.exec('savepoint fitness_knockout');
+    const alternate = '20000000-0000-4000-8000-000000000003';
+    for (const [person,team] of [[registration,1],[walkIn,2],[alternate,1]]) {
+      await db.query("insert into event_ops.people(event_id,id,full_name,organisation,department,team) values($1,$2,'Fitness Volunteer','Test','Test',$3)",
+        [event,person,team]);
+    }
+    const fitnessDraw = async station => (await db.query(
+      'select public.event_ops_fitness_ballot($1,$2) as draw',[event,station])).rows[0].draw;
+    const fitnessChange = async (station, operation, payload) => (await db.query(
+      'select public.event_ops_change_fitness_ballot($1,$2,$3,$4) as draw',[event,station,operation,payload])).rows[0].draw;
+    await as(users.lead);
+    assert.deepEqual(await viewBallot(),draw);
+    assert.match((await snapshot()).games.find(game => game.id === 'fitness').rules,/both nominees start together/i);
+    await ballotRejects(() => fitnessDraw('sit-ups'),/select a Roots Fitness exercise/i);
+    await ballotRejects(() => fitnessChange('push-ups','set_nominee',{revision:0,team:1,person:walkIn}),/from this team/i);
+    let fitness = await fitnessChange('push-ups','set_nominee',{revision:0,team:1,person:registration});
+    assert.equal(fitness.nominees[1],registration);
+    await ballotRejects(() => fitnessChange('squats','set_nominee',{revision:0,team:1,person:registration}),/different volunteer/i);
+    await fitnessChange('squats','set_nominee',{revision:0,team:1,person:alternate});
+    fitness = await fitnessChange('push-ups','publish_round',{revision:fitness.revision,teams:[1,2,3,4,5,6,7,8,9,10]});
+    await save('staff',{user_id:users.judge,name:'Fitness judge',role:'judge'});
+    await as(users.judge);
+    assert.equal((await fitnessDraw('push-ups')).nominees,undefined);
+    await ballotRejects(() => fitnessChange('plank','set_nominee',{revision:0,team:2,person:walkIn}),/only an event lead/i);
+    for (const [match,winner] of [1,3,5,7,9].entries()) {
+      fitness = await fitnessChange('push-ups','record_winner',{revision:fitness.revision,match,winner});
+    }
+    await ballotRejects(() => fitnessChange('push-ups','publish_round',{revision:fitness.revision,teams:[1,2,5,7,9]}),/every eligible team once/i);
+    fitness = await fitnessChange('push-ups','publish_round',{revision:fitness.revision,teams:[1,3,5,7,9]});
+    assert.deepEqual(fitness.rounds[1],[{first:1,second:3,winner:null},{first:5,second:7,winner:null},{first:9,second:null,winner:9}]);
+    await as(users.lead);
+    await ballotRejects(() => fitnessChange('push-ups','set_nominee',{revision:fitness.revision,team:1,person:alternate}),/already competed/i);
+    for (const [match,winner] of [1,5].entries()) {
+      fitness = await fitnessChange('push-ups','record_winner',{revision:fitness.revision,match,winner});
+    }
+    fitness = await fitnessChange('push-ups','publish_round',{revision:fitness.revision,teams:[1,5,9]});
+    fitness = await fitnessChange('push-ups','record_winner',{revision:fitness.revision,match:0,winner:1});
+    fitness = await fitnessChange('push-ups','publish_round',{revision:fitness.revision,teams:[1,9]});
+    fitness = await fitnessChange('push-ups','record_winner',{revision:fitness.revision,match:0,winner:1});
+    assert.deepEqual(fitness.rounds.at(-1),[{first:1,second:9,winner:1}]);
+    assert.equal((await fitnessDraw('squats')).nominees[1],alternate);
+    assert.deepEqual((await fitnessDraw('squats')).rounds,[]);
+    assert.deepEqual(await fitnessDraw('plank'),{revision:0,rounds:[]});
+    await db.exec('rollback to fitness_knockout; release fitness_knockout');
+
+    await db.exec('reset role');
     await db.exec(await readFile(new URL('20261207152020_roots_automatic_game_points.sql',folder),'utf8'));
     await db.exec(await readFile(new URL('20261208132553_auto_complete_roots_activities_on_final_result.sql',folder),'utf8'));
     await as(users.lead);
@@ -320,7 +367,8 @@ test('Roots event migration connects the registration roster and enforces event 
     assert.equal(await projectGame(1,promptFrame,charadesActivity.id),true);
     assert.equal((await screen()).stage.prompt,general[0].title);
     assert.ok(!JSON.stringify(await screen()).includes(general[0].id));
-    assert.equal(await projectGame(2,{...promptFrame,deadline:new Date(Date.now()-1000).toISOString()},charadesActivity.id),true);
+    const expiredDeadline = (await db.query("select (now() - interval '1 second')::text as deadline")).rows[0].deadline;
+    assert.equal(await projectGame(2,{...promptFrame,deadline:expiredDeadline},charadesActivity.id),true);
     assert.equal((await screen()).stage.prompt,undefined);
     assert.equal(await projectGame(3,null,charadesActivity.id),true);
     assert.equal(await screen(),undefined);
@@ -470,5 +518,38 @@ test('Roots event migration connects the registration roster and enforces event 
     assert.equal((await screen()).final,false);
     assert.ok((await screen()).leaderboard.every(team => team.points === 0));
     assert.equal((await snapshot()).audit.filter(row => row.action === 'reset_scores').length,2);
+
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261208221304_roots_direct_game_points.sql',folder),'utf8'));
+    await as(users.judge);
+    await submit('charades',1,'7 correct');
+    assert.deepEqual((await gameScores('charades')).map(score => [score.status,score.points]),[['approved',14]]);
+    assert.equal((await screen()).leaderboard.find(team => team.name==='Red').points,14);
+    assert.equal((await getActivity('charades')).status,'upcoming');
+    await submit('charades',2,'7 correct');
+    assert.deepEqual(await points('charades'),[14,14]);
+    for (let team=3;team<=10;team++) await submit('charades',team,'0 correct');
+    assert.equal((await getActivity('charades')).status,'completed');
+    assert.deepEqual(await points('charades'),[14,14,0,0,0,0,0,0,0,0]);
+
+    for (const [game,raw,expected] of [
+      ['chants','9',9],['jenga','3 moves',6],['limbo','5 passes',10],
+      ['kahoot','12 correct',24],['fitness','4 push-ups, 29 seconds plank, 3 squats',11],
+      ['reaction','8 survival',8],
+    ]) {
+      await submit(game,3,raw);
+      assert.deepEqual(await points(game),[expected]);
+    }
+    await submit('kahoot',4,'12000');
+    assert.deepEqual(await points('kahoot'),[24,null]);
+    await assert.rejects(submit('kahoot',5,'21 correct'),/between 0 and 20/i);
+    await assert.rejects(submit('limbo',5,'-1 passes'),/whole number/i);
+    await assert.rejects(submit('jenga',1,'100 moves'),/earns 200 points.*remaining/i);
+    assert.equal((await gameScores('jenga')).some(score => score.team===1),false);
+    await as(users.lead);
+    const jenga = await gameScores('jenga');
+    await submit('jenga',4,'2 moves');
+    await resetScores({scope:'score',game:'jenga',team:4,expected:expectedScores((await gameScores('jenga')).filter(score=>score.team===4))});
+    assert.deepEqual(await gameScores('jenga'),jenga);
   } finally { await db.close(); }
 });

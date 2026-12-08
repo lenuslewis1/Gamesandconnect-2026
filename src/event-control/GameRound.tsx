@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useConfirm } from './ConfirmDialog';
 import { canSubmitGameScore } from './Games';
 import { useGameStage } from './GameProjection';
-import { duration, rootsResultHint, type Game, type Save, type Snapshot, type Team } from './model';
+import { duration, rootEvent, rootsResultHint, type Game, type Save, type Snapshot, type Team } from './model';
 import { Field, Form, Panel, TeamName, TextField } from './ui';
 
 const gameInstructions: Record<string, string> = {
@@ -46,7 +46,8 @@ export function GameRound({ data, game, save, userId, drawnTeam, onTurnFinished,
     <div className="ecc-game-stage">
       <header><strong>{round || drawnTeam ? <TeamName team={round?.team ?? drawnTeam} /> : game.name}</strong><span>{stageName}</span></header>
       {!round ? <>
-        <p>{Object.hasOwn(gameInstructions,game.id) ? gameInstructions[game.id] : 'Select a team and record its result.'}</p>
+        <p>{game.id === 'kahoot' && data.event.id === rootEvent ? 'Run the quiz in Kahoot and record each team’s correct answers.' :
+          Object.hasOwn(gameInstructions,game.id) ? gameInstructions[game.id] : 'Select a team and record its result.'}</p>
         {!drawnTeam && <Field label="Playing team"><select value={teamNumber} onChange={event => setTeamNumber(event.target.value)}>
           <option value="">Choose a team</option>
           {data.teams.map(item => <option key={item.number} value={item.number} disabled={canScore && scores.get(item.number)?.status === 'approved'}>
@@ -95,7 +96,9 @@ function RoundControls({ game, data, team, review, showQuizTimer }: { game: Game
     case 'reaction': return <ReactionRound players={names(5,'Player')} review={review} />;
     case 'fitness': return <FitnessRound teamCount={data.teams.length} review={review} />;
     case 'kahoot': return <>{showQuizTimer && <RoundClock seconds={14*60} label="Quiz clock" />}
-      <NumberResult label="Final Kahoot score" min={0} max={999999999} review={review} /></>;
+      {data.event.id === rootEvent ?
+        <NumberResult label="Correct answers" min={0} max={20} review={value => review(`${value} correct`)} /> :
+        <NumberResult label="Final Kahoot score" min={0} max={999999999} review={review} />}</>;
     case 'tug': return <NumberResult label="Official finishing place" min={1} max={data.teams.length} review={review} />;
     default: return <Form label="Review result" onSave={async values => { review(values.raw.trim()); return true; }}>
       <TextField label="Raw result" name="raw" required maxLength={500} />

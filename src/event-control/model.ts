@@ -8,19 +8,19 @@ export const gameView = (gameId: string) => `games?game=${encodeURIComponent(gam
 
 const rootsGameResults: Readonly<Record<string,string>> = {
   chants: 'Enter the judges’ points from 0 to 10.',
-  jenga: 'Enter the number of successful moves.',
-  limbo: 'Enter the team’s total successful passes.',
-  charades: 'Enter the number of correct guesses. The Charades player saves this automatically when a scored round ends.',
-  kahoot: 'Enter the team’s final quiz score.',
-  fitness: 'Enter push-up, plank and squat ranks as 2 + 4 + 1, or enter their combined rank total. Lower totals place higher.',
+  jenga: 'Enter the number of successful moves. Each move adds 2 points.',
+  limbo: 'Enter the team’s total successful passes. Each successful pass adds 2 points.',
+  charades: 'Enter the number of correct guesses. A scored Charades round automatically adds 2 points per correct guess.',
+  kahoot: 'Enter the number of correct answers with the word “correct”, such as 12 correct. Each correct answer adds 2 points.',
+  fitness: 'Enter measurements as 12 push-ups, 25 seconds plank, 15 squats to award game points. For placement scoring, enter the official ranks as 2 + 4 + 1.',
   tug: 'Enter the team’s official finishing place after the knockout, from 1 to 10.',
   reaction: 'Enter the team’s combined survival score.',
 };
 
 export function rootsResultHint(eventId: string, gameId: string) {
   if (eventId !== rootEvent || !Object.hasOwn(rootsGameResults,gameId)) return null;
-  return rootsGameResults[gameId] + (gameId === 'chants' || gameId === 'tug' ? '' :
-    ' For tied results, add a slash and the tie-break order, such as 12 / 1 for first in the tie.');
+  return rootsGameResults[gameId] + (gameId === 'fitness' ?
+    ' For tied placements, add a slash and the tie-break order, such as 12 / 1 for first in the tie.' : '');
 }
 
 export type Role = 'super_admin' | 'event_lead' | 'facilitator' | 'judge' | 'technical' | 'check_in' | 'viewer';

@@ -180,7 +180,9 @@ export function CharadesPlayer({ data, save, userId, drawnTeam, onTurnFinished }
       </div>
       {round?.result && <div className="ecc-charades-result" role="status">
         {saveStatus === 'saving' && <p>Saving {round.team.name}’s score…</p>}
-        {saveStatus === 'saved' && <p>{round.team.name}’s result is in the score sheet.</p>}
+        {saveStatus === 'saved' && <p>{scores.get(round.team.number)?.points != null
+          ? `${scores.get(round.team.number)?.points} points added to ${round.team.name}’s score.`
+          : `${round.team.name}’s result is in the score sheet.`}</p>}
         {saveStatus === 'failed' && <><p>Couldn’t save {round.team.name}’s score.</p><div className="ecc-actions">
           <button onClick={() => void saveRound(round)}>Retry saving score</button>
           <button onClick={onTurnFinished ?? reset}>Discard unsaved score</button>

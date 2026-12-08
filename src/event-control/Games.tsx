@@ -91,7 +91,7 @@ export function Scoring({ data, save, userId }: { data: Snapshot; save: Save; us
     </Panel>}
     <Panel title="Score review" fullscreen>
       <p className="ecc-muted">Championship cap · {data.event.points_cap} points per team</p>
-      {data.event.id === rootEvent && <p className="ecc-muted">Completing a game awards points from the recorded results. Resolve missing results or ties in the score sheet.</p>}
+      {data.event.id === rootEvent && <p className="ecc-muted">Game points are added when you save a result. For placement scoring, enter every team’s result and resolve any ties.</p>}
       {data.scores.length ? <ul className="ecc-roster">{data.scores.map(score => <li className="ecc-score-row" key={score.game + ':' + score.team}>
         <div><h3>{data.games.find(game => game.id === score.game)?.name ?? score.game}</h3>
           <TeamName team={teamFor(data.teams, score.team)} /><p>{score.raw}</p>{score.note && <p className="ecc-muted">{score.note}</p>}</div>

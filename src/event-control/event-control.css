@@ -175,6 +175,14 @@
 .ecc-audience .ecc-audience-stage-detail { max-width:65ch; margin:1rem auto; white-space:pre-line; letter-spacing:normal; color:inherit; }
 .ecc-audience-stage-lines { list-style:none; width:min(900px,100%); max-height:45vh; overflow-y:auto; margin:1rem auto; padding:0; }
 .ecc-audience .ecc-audience-stage-lines li { display:block; text-align:center; overflow-wrap:anywhere; }
+.ecc-audience-exercise { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.18fr); align-items:center; gap:clamp(1rem,4vw,4.5rem); width:min(100%,100rem); margin:auto; }
+.ecc-audience-exercise h1 { font-size:clamp(2.5rem,5.1vw,6.5rem); margin-top:.4rem; }
+.ecc-audience-exercise-photo { display:block; width:100%; max-height:65dvh; object-fit:contain; border-radius:clamp(.6rem,1.5vw,1.4rem); }
+.ecc-audience-exercise .ecc-chants-wheel-frame { width:min(80%,27vh,18rem); }
+@media (max-width:680px) {
+  .ecc-audience-exercise { grid-template-columns:1fr; }
+  .ecc-audience-exercise-photo { max-height:44dvh; }
+}
 .ecc-audience footer { text-align:center; color:#c4d5c9; }
 @media (max-width:950px) {
   .ecc-shell,.ecc-shell.ecc-collapsed { display:block; }

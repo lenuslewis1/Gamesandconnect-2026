@@ -4,8 +4,9 @@ import { useGameStage } from './GameProjection';
 import { type Team } from './model';
 import { TeamName } from './ui';
 
-export function TeamWheelDraw({ teams, eligible, title, label, first, disabled = false, onDraw }: {
-  teams: Team[]; eligible: number[]; title: string; label: string; first?: Team; disabled?: boolean; onDraw: (team: number) => void;
+export function TeamWheelDraw({ teams, eligible, title, label, first, disabled = false, spinningTitle = 'Drawing a team', onDraw }: {
+  teams: Team[]; eligible: number[]; title: string; label: string; first?: Team; disabled?: boolean;
+  spinningTitle?: string; onDraw: (team: number) => void;
 }) {
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
@@ -18,7 +19,7 @@ export function TeamWheelDraw({ teams, eligible, title, label, first, disabled =
   },[]);
 
   useGameStage('draw',{
-    heading:spinning ? 'Drawing a team' : title,
+    heading:spinning ? spinningTitle : title,
     detail:first ? `First team · ${first.name}` : undefined,
     ...(available.length ? {wheel:{rotation,drawn:dimmed}} : {}),
   });
