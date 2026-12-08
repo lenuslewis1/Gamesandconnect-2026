@@ -69,7 +69,7 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
       <GameRulesStep key={`${game.id}:${roundVersion}`} game={game} rules={rules}>
         {lead && slot && canStart && <div className="ecc-actions"><button type="button" className="ecc-primary"
           onClick={() => void save('activity',{id:slot.id,command:'start'})}>Start game</button></div>}
-        {game.id === 'chants' && <ChantsWorkspace data={data} />}
+        {game.id === 'chants' && <ChantsWorkspace data={data} game={game} save={save} userId={userId} />}
         {game.id === 'tug' && <FixtureBallot data={data} gameId={game.id} />}
         {game.id === 'charades' ? <CharadesPlayer data={data} save={save} userId={userId} /> :
           game.id !== 'chants' && <GameRound data={data} game={game} save={save} userId={userId} />}
