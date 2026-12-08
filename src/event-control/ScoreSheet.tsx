@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { canSubmitGameScore, ScoreReview } from './Games';
 import { isLead, rootEvent, rootsResultHint, standings, teamFor, type Save, type Score, type Snapshot } from './model';
-import { Empty, Form, NoteField, Panel, TeamName } from './ui';
+import { Empty, Field, Form, NoteField, Panel, TeamName, TextField } from './ui';
 
 type Cell = { gameId: string; teamNumber: number };
 const cellKey = (game: string, team: number) => game + ':' + team;
@@ -36,7 +36,7 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
   }, [selected]);
 
   return <Panel title="Score sheet" fullscreen>
-    <p className="ecc-muted">Approved championship points · {data.event.points_cap} maximum per team</p>
+    <p className="ecc-muted">Approved championship points · {data.event.points_cap} maximum per team{review && ' · Select a team’s game cell to enter points'}</p>
     {data.event.id === rootEvent && <p className="ecc-muted">Championship points are awarded automatically once every team’s valid result is saved and any ties are resolved. If an activity has already been marked complete, saving the remaining results also awards points.</p>}
     {!games.length || !data.teams.length ? <Empty>Add games and teams to start scoring.</Empty> : <>
       <div className="ecc-score-grid" role="region" aria-label="Team scores by game" tabIndex={0}>
@@ -51,9 +51,11 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
               const correct = item.id === 'charades' && score?.status === 'submitted' && /^\d+ correct$/.test(score.raw) ? score.raw : null;
               const cellLabel = correct ? `${correct} · ${label}` : label;
               return <td key={item.id} data-status={score?.status}>
-                {editable ? <button type="button" aria-label={row.name + ', ' + item.name + ': ' + (score ? cellLabel : 'enter result')}
+                {editable ? <button type="button" aria-label={row.name + ', ' + item.name + ': ' + (score ? cellLabel : review ? 'enter points' : 'enter result')}
                   aria-expanded={selected?.gameId === item.id && selected.teamNumber === row.number}
-                  onClick={event => { trigger.current = event.currentTarget; setSelected({ gameId: item.id, teamNumber: row.number }); }}>{cellLabel}</button> : cellLabel}
+                  onClick={event => { trigger.current = event.currentTarget; setSelected({ gameId: item.id, teamNumber: row.number }); }}>
+                  {!score && review ? 'Enter points' : cellLabel}
+                </button> : cellLabel}
               </td>;
             })}
             <td className="ecc-score-total">{totals.get(row.number) ?? 0}</td>
@@ -65,12 +67,22 @@ export function ScoreSheet({ data, save, userId }: { data: Snapshot; save: Save;
         <header><h3>{team.name} · {game.name}</h3><button onClick={() => { setSelected(null); trigger.current?.focus(); }}>Close score editor</button></header>
         {result && <p><strong>Raw result</strong> · {result.raw}</p>}
         {result?.note && <p className="ecc-muted">{result.note}</p>}
-        {result?.status !== 'approved' && <Form key={result?.updated_at} label={resultHint ? 'Save result' : 'Submit for review'}
+        {review && <Form key={`points:${result?.updated_at ?? ''}`} label="Save points" onSave={values => save('record_score_points', {
+          ...values, game: game.id, team: team.number, updated_at: result?.updated_at ?? null,
+        })}>
+          <Field label="Championship points"><input name="points" type="number" min={0} max={data.event.points_cap} step={1} required defaultValue={result?.points ?? ''} /></Field>
+          {!result && <>
+            <TextField label="Raw result (optional)" name="raw" maxLength={500} />
+            {resultHint && <p className="ecc-muted">Include the raw result if the game should still rank the other teams automatically. {resultHint}</p>}
+          </>}
+          <NoteField label={result?.status === 'approved' ? 'Reason for adjustment' : 'Note (optional)'} name="note" required={result?.status === 'approved'} maxLength={500} />
+        </Form>}
+        {result?.status !== 'approved' && <details open={!review}><summary>Record a raw result</summary><Form key={result?.updated_at} label={resultHint ? 'Save result' : 'Submit for review'}
           onSave={values => save('submit_score', { game: game.id, team: team.number, raw: values.raw })}>
           {resultHint && <p className="ecc-muted">{resultHint}</p>}
           <NoteField label="Raw result" name="raw" value={result?.raw} required maxLength={500} />
-        </Form>}
-        {result && review && <ScoreReview score={result} save={save} pointsCap={data.event.points_cap} />}
+        </Form></details>}
+        {result && review && <details><summary>Review or reject result</summary><ScoreReview score={result} save={save} pointsCap={data.event.points_cap} /></details>}
       </section>}
     </>}
   </Panel>;

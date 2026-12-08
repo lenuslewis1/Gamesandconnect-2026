@@ -285,5 +285,32 @@ test('Roots event migration connects the registration roster and enforces event 
     assert.ok(!JSON.stringify(board).includes('Ama Test'));
     await assert.rejects(db.exec("update public.event_ops_display set snapshot='{}'"), /permission denied/);
     await assert.rejects(db.exec('select * from event_ops.audit'), /permission denied/);
+
+    await db.exec('reset role');
+    for (const migration of ['20261207152020_roots_automatic_game_points.sql',
+      '20261208132553_auto_complete_roots_activities_on_final_result.sql','20261208210013_score_sheet_manual_points.sql']) {
+      await db.exec(await readFile(new URL(migration,folder),'utf8'));
+    }
+    const recordPoints = payload => db.query('select public.event_ops_record_score_points($1,$2)',[event,payload]);
+    const entry = {game:'charades',team:2,points:6};
+    await as(null);
+    await assert.rejects(recordPoints(entry),/permission denied/i);
+    await as(users.facilitator);
+    await assert.rejects(recordPoints(entry),/only an event lead or judge/i);
+    await as(users.lead);
+    await save('display',{command:'leaderboard'});
+    await as(users.judge);
+    await assert.rejects(recordPoints({...entry,team:1,points:1}),/championship cap/i);
+    await recordPoints(entry);
+    const recorded = (await gameScores('charades'))[0];
+    assert.equal(recorded.raw,'Manual points entry');
+    assert.equal(recorded.status,'approved');
+    assert.equal(recorded.points,6);
+    assert.equal((await screen()).leaderboard.find(team => team.name==='Blue').points,6);
+    await assert.rejects(recordPoints(entry),/score changed/i);
+    await assert.rejects(recordPoints({...entry,points:0,updated_at:recorded.updated_at}),/reason/i);
+    await recordPoints({...entry,points:0,updated_at:recorded.updated_at,note:'Score correction'});
+    assert.equal((await gameScores('charades'))[0].points,0);
+    assert.equal((await screen()).leaderboard.find(team => team.name==='Blue').points,0);
   } finally { await db.close(); }
 });

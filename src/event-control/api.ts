@@ -28,7 +28,9 @@ export function useEventData(event: string, user: string | undefined) {
 }
 
 export async function saveEvent(event: string, operation: string, payload: Record<string, unknown>) {
-  const { error } = await supabase.rpc('event_ops_save', { event_key: event, operation, payload });
+  const { error } = operation === 'record_score_points'
+    ? await supabase.rpc('event_ops_record_score_points', { event_key: event, payload })
+    : await supabase.rpc('event_ops_save', { event_key: event, operation, payload });
   if (error) throw error;
 }
 export async function getPrivateDetails(event: string, person: string) {

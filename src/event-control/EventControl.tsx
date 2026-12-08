@@ -203,7 +203,7 @@ function EventPicker({ userId, eventKey }: { userId: string; eventKey: string })
 
 const saveMessages: Record<string,string> = {
   check_in: 'Participant checked in.', undo_check_in: 'Check-in reversed.', walk_in: 'Walk-in registered and checked in.',
-  allocate: 'Team assignments published.', submit_score: 'Result saved.', review_score: 'Score decision saved.',
+  allocate: 'Team assignments published.', submit_score: 'Result saved.', review_score: 'Score decision saved.', record_score_points: 'Championship points saved.',
   display: 'Audience display updated.', create_event: 'Event created.',
 };
 function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: string; view?: string; refresh: () => Promise<unknown> }) {
