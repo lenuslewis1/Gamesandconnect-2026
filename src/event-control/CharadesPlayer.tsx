@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, Pause, Play, SkipForward } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Check, Monitor, Pause, Play, SkipForward } from 'lucide-react';
 import { FullscreenButton } from './FullscreenButton';
 import { canSubmitGameScore } from './Games';
-import { rootEvent } from './model';
+import { displayPath, isLead, rootEvent } from './model';
 import type { Item, Save, Snapshot, Team } from './model';
 import { Field, Panel } from './ui';
+import { useCharadesProjection, type CharadesFrame } from './useCharadesProjection';
 
 const decks = [
   { key: 'all', label: 'All prompts', prefix: '' },
@@ -19,6 +20,7 @@ type Round = {
   index: number;
   correct: number;
   deadline: number;
+  screenDeadline: string;
   result?: 'time' | 'deck' | 'stopped';
 };
 
@@ -46,6 +48,13 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
   const current = running && round ? round.cards[round.index] : undefined;
   const deadline = running ? round?.deadline : undefined;
   const clock = Math.floor(secondsLeft / 60) + ':' + String(secondsLeft % 60).padStart(2, '0');
+  const canProject = isLead(data.role) || data.role === 'technical';
+  const frame = useMemo<CharadesFrame>(() => {
+    if (!round) return {state:'ready'};
+    const score = {team:round.team.number,correct:round.correct};
+    return current ? {...score,state:'playing',card_id:current.id,deadline:round.screenDeadline} : {...score,state:'finished'};
+  },[current,round]);
+  const projection = useCharadesProjection(data.event.id,frame);
 
   const advance = useCallback((expected: Round, correct: boolean) => {
     const now = performance.now();
@@ -106,7 +115,7 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
     setSaveStatus(null);
     setSecondsLeft(roundSeconds);
     setRound({ team, scoreGame: canScore ? game.id : undefined, cards, index: 0, correct: 0,
-      deadline: performance.now() + roundSeconds * 1000 });
+      deadline: performance.now() + roundSeconds * 1000, screenDeadline:new Date(Date.now()+roundSeconds*1000).toISOString() });
     setPlaying(seconds > 0);
   }
 
@@ -149,7 +158,13 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
           <span role="timer" aria-label="Time remaining">{round?.result === 'time' ? '0:00' : clock}</span>
           <span>{round?.correct ?? 0} correct</span>
         </div>
-        <FullscreenButton target={stage} name="Charades actor screen" />
+        <div className="ecc-actions">
+          {canProject && <button type="button" disabled={projection.busy} onClick={() => void projection.toggle()}>
+            <Monitor size={17} aria-hidden="true" /> {projection.active ? 'Stop projecting' : 'Project Charades'}
+          </button>}
+          <a className="ecc-button ecc-primary" href={`${displayPath}/${data.event.id}`} target="_blank" rel="noreferrer">Open live display ↗</a>
+          <FullscreenButton target={stage} name="Charades actor screen" />
+        </div>
       </header>
       <div className="ecc-charades-word" aria-live="polite" aria-atomic="true">
         {current && round && <small>Prompt {round.index + 1} of {round.cards.length}</small>}
@@ -167,6 +182,10 @@ export function CharadesPlayer({ data, save, userId }: { data: Snapshot; save: S
           disabled={!cards.length || !data.teams.length || saveStatus === 'saving' || saveStatus === 'failed'}><Play size={17} />
           {round?.result ? 'Start new round' : `Start ${roundSeconds / 60}-minute round`}</button>}
       </div>
+      {projection.active && !projection.error && <p className="ecc-charades-result" role="status">On display · Aim the prompt screen at the actor.</p>}
+      {projection.error && <div className="ecc-charades-result" role="alert"><p>{projection.error}</p>
+        {projection.active && !projection.busy && <button type="button" onClick={projection.retry}>Retry display sync</button>}
+      </div>}
       {round?.result && <div className="ecc-charades-result" role="status">
         {saveStatus === 'saving' && <p>Saving {round.team.name}’s score…</p>}
         {saveStatus === 'saved' && <p>{round.team.name}’s result is in the score sheet.</p>}

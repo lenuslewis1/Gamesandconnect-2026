@@ -148,6 +148,39 @@ test('Roots event migration connects the registration roster and enforces event 
       assert.deepEqual(await points(game),['fitness','tug'].includes(game) ? expected.reverse() : expected);
     }
     assert.equal((await snapshot()).audit.filter(row => row.action === 'auto_award_points').length,9);
+
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261208110421_charades_live_display.sql',folder),'utf8'));
+    const projectionKey = '31000000-0000-4000-8000-000000000001';
+    const project = async (command,sequence,payload = {}) => (await db.query(
+      'select public.event_ops_project_charades($1,$2,$3,$4,$5) as accepted',[event,command,projectionKey,sequence,payload])).rows[0].accepted;
+    const screen = async () => (await db.query('select snapshot from public.event_ops_display where event_id=$1',[event])).rows[0]?.snapshot;
+    await as(users.lead);
+    await save('staff',{user_id:users.technical,name:'Technical test',role:'technical'});
+    await as(users.facilitator);
+    await ballotRejects(() => project('show',0,{state:'ready'}),/event lead or technical coordinator/);
+    await as(users.technical);
+    assert.equal(await project('show',0,{state:'ready'}),true);
+    const playing = {state:'playing',team:1,correct:0,card_id:general[0].id,deadline:new Date(Date.now()+60_000).toISOString()};
+    assert.equal(await project('update',1,playing),true);
+    await as(null);
+    assert.deepEqual((await screen()).charades,{state:'playing',team:'Red',prompt:general[0].title,correct:0,deadline:(await screen()).charades.deadline});
+    assert.ok(!JSON.stringify(await screen()).includes(projectionKey));
+    await ballotRejects(() => project('hide',2),/permission denied/);
+    await as(users.technical);
+    await project('update',3,{...playing,correct:1,card_id:general[1].id});
+    await project('update',2,playing);
+    assert.equal((await screen()).charades.prompt,general[1].title);
+    await project('update',4,{state:'finished',team:1,correct:2});
+    assert.deepEqual((await screen()).charades,{state:'finished',team:'Red',correct:2});
+    await save('display',{command:'announcement',message:'Back in five minutes'});
+    assert.equal(await project('update',5,playing),false);
+    assert.equal(await project('hide',6),false);
+    assert.equal((await screen()).announcement,'Back in five minutes');
+    await project('show',7,{state:'ready'});
+    assert.equal(await project('hide',8),true);
+    assert.equal((await screen()).mode,'idle');
+    assert.equal((await screen()).charades,undefined);
     await db.exec('rollback');
 
     await as(null);

@@ -13,6 +13,9 @@ export default function AudienceDisplay() {
   const { data, isError } = useDisplay(eventKey);
   const now = useNow();
   const activity = data?.activity;
+  const charades = data?.charades;
+  const charadesLeft = charades?.deadline ? Math.max(0,Math.ceil((Date.parse(charades.deadline)-now)/1000)) : 0;
+  const showPrompt = charades?.state === 'playing' && charadesLeft > 0;
   return <main className="ecc ecc-audience" ref={viewport}>
     <Helmet><title>{data?.event ? data.event + ' | Live Display' : 'Games & Connect | Live Display'}</title><meta name="robots" content="noindex, nofollow" /></Helmet>
     <header><EventBrand />{data && <span className="ecc-audience-event">{data.event}</span>}<FullscreenButton target={viewport} /></header>
@@ -20,6 +23,11 @@ export default function AudienceDisplay() {
       {data?.mode === 'activity' && activity ? <>
         <p>{statusLabels[activity.status]}</p><h1>{activity.title}</h1>
         {['in_progress','paused'].includes(activity.status) && <strong className="ecc-screen-clock">{duration(remaining(activity,now))}</strong>}
+      </> : data?.mode === 'charades' && charades ? <>
+        <p>Industry Charades{charades.team ? ` · ${charades.team}` : ''}</p>
+        <h1>{showPrompt ? charades.prompt : charades.state === 'ready' ? 'Ready to play' : 'Round finished'}</h1>
+        {showPrompt && <strong className="ecc-screen-clock" role="timer" aria-label="Time remaining">{duration(charadesLeft)}</strong>}
+        {charades.correct !== undefined && <p>{charades.correct} correct</p>}
       </> : data?.mode === 'announcement' ? <h1>{data.announcement}</h1>
         : data?.mode === 'leaderboard' ? <>
           <p>{data.final ? 'Final results' : 'Championship'}</p><h1>Leaderboard</h1>

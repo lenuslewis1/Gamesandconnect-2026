@@ -57,9 +57,10 @@ export type Representative = { game: string; team: number; person: string; opted
 export type ItemKind = 'equipment' | 'charades' | 'quiz' | 'fixtures' | 'awards' | 'incidents';
 export type Item = { id: string; kind: ItemKind; title: string; details: string; done: boolean; owner: string };
 export type DisplaySnapshot = {
-  event: string; venue: string; mode: 'activity' | 'announcement' | 'leaderboard'; points_cap: number;
+  event: string; venue: string; mode: 'activity' | 'announcement' | 'leaderboard' | 'charades' | 'idle'; points_cap: number;
   activity?: Pick<Activity, 'id' | 'title' | 'status' | 'deadline' | 'paused_seconds'>; announcement?: string;
   leaderboard?: { name: string; colour: string; points: number }[]; final?: boolean;
+  charades?: { state: 'ready' | 'playing' | 'finished'; team?: string; prompt?: string; correct?: number; deadline?: Timestamp };
 };
 export type Snapshot = {
   role: Role; event: EventInfo; teams: Team[]; people: Person[]; staff: Staff[]; activities: Activity[];

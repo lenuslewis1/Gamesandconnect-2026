@@ -53,7 +53,7 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
     </div>}
     {game && <>
       <div className="ecc-actions">
-        {canPublish && <div className="ecc-actions">
+        {canPublish && game.id !== 'charades' && <div className="ecc-actions">
           <button type="button" className="ecc-primary" disabled={!slot}
             aria-describedby={!slot ? 'ecc-publish-note' : undefined}
             onClick={() => { if (slot) void save('display', { id: slot.id, command: 'activity' }); }}>

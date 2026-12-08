@@ -124,7 +124,7 @@ export function LiveControl({ data }: { data: Snapshot }) {
 export function DisplayControl({ data, save }: { data: Snapshot; save: Save }) {
   const canPublish = isLead(data.role) || data.role === 'technical';
   return <Panel title="Audience display" actions={<a className="ecc-button ecc-primary" href={displayPath + '/' + data.event.id} target="_blank" rel="noreferrer">Open live display ↗</a>}>
-    <p className="ecc-muted">On screen · {data.display ? data.display.mode : 'Standing by'}</p>
+    <p className="ecc-muted">On screen · {data.display && data.display.mode !== 'idle' ? data.display.mode : 'Standing by'}</p>
     {canPublish && <>
       <div className="ecc-actions">
         <button onClick={() => void save('display', { command: 'leaderboard' })}>Publish approved leaderboard</button>
