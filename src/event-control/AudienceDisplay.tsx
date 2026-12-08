@@ -1,14 +1,11 @@
-import { useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { useDisplay, useNow } from './api';
 import { duration, remaining, rootEvent, statusLabels } from './model';
 import { Dot, EventBrand } from './ui';
-import { FullscreenButton } from './FullscreenButton';
 import './event-control.css';
 
 export default function AudienceDisplay() {
-  const viewport = useRef<HTMLElement>(null);
   const { eventKey = rootEvent } = useParams();
   const { data, isError } = useDisplay(eventKey);
   const now = useNow();
@@ -16,9 +13,9 @@ export default function AudienceDisplay() {
   const charades = data?.charades;
   const charadesLeft = charades?.deadline ? Math.max(0,Math.ceil((Date.parse(charades.deadline)-now)/1000)) : 0;
   const showPrompt = charades?.state === 'playing' && charadesLeft > 0;
-  return <main className="ecc ecc-audience" ref={viewport}>
+  return <main className="ecc ecc-audience">
     <Helmet><title>{data?.event ? data.event + ' | Live Display' : 'Games & Connect | Live Display'}</title><meta name="robots" content="noindex, nofollow" /></Helmet>
-    <header><EventBrand />{data && <span className="ecc-audience-event">{data.event}</span>}<FullscreenButton target={viewport} /></header>
+    <header><EventBrand />{data && <span className="ecc-audience-event">{data.event}</span>}</header>
     <div className="ecc-audience-body">
       {data?.mode === 'activity' && activity ? <>
         <p>{statusLabels[activity.status]}</p><h1>{activity.title}</h1>
