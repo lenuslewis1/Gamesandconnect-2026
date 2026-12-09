@@ -389,6 +389,22 @@ test('Roots event migration connects the registration roster and enforces event 
     }
     const limboActivity = await getActivity('limbo');
     await ballotRejects(() => projectGame(0,wheelFrame,limboActivity.id),/Invalid team wheel/);
+
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261209060643_project_only_eligible_wheel_teams.sql',folder),'utf8'));
+    await as(users.technical);
+    const subsetFrame = {heading:'Draw a team',wheel:{rotation:1620,eligible:[4,2]}};
+    const eligibleTeams = agreed.teams.filter(team => team.number === 2 || team.number === 4)
+      .map(({name,colour}) => ({name,colour}));
+    for (const game of ['chants','fitness','tug']) {
+      const {id} = await getActivity(game);
+      assert.equal(await projectGame(0,subsetFrame,id),true);
+      assert.deepEqual((await screen()).stage.wheel,{rotation:1620,teams:eligibleTeams});
+      await ballotRejects(() => projectGame(1,{...subsetFrame,wheel:{rotation:1620,eligible:[2,2]}},id),/distinct teams/i);
+      await ballotRejects(() => projectGame(1,{...subsetFrame,wheel:{rotation:1620,eligible:[2,999]}},id),/distinct teams/i);
+      assert.equal(await projectGame(1,wheelFrame,id),true);
+      assert.equal((await screen()).stage.wheel.teams.length,10);
+    }
     await db.exec('rollback');
 
     await as(null);

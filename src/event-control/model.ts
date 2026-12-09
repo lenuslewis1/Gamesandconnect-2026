@@ -63,7 +63,7 @@ export type GameDisplayStage = {
 };
 export type ChantsWheelTeam = { name: string; colour: string; dimmed?: boolean };
 export type GameDisplayFrame = GameDisplayStage & {
-  wheel?: { rotation: number; drawn: number[] };
+  wheel?: { rotation: number; eligible: number[] };
   prompt_id?: string;
 };
 export type DisplaySnapshot = {

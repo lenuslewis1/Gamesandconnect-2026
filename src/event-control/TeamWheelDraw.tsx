@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChantsWheel } from './ChantsWheel';
+import { ChantsWheel, nextWheelRotation } from './ChantsWheel';
 import { useGameStage } from './GameProjection';
 import { type Team } from './model';
 import { TeamName } from './ui';
@@ -12,7 +12,6 @@ export function TeamWheelDraw({ teams, eligible, title, label, first, disabled =
   const [spinning, setSpinning] = useState(false);
   const timer = useRef<number | null>(null);
   const available = teams.filter(team => eligible.includes(team.number));
-  const dimmed = teams.filter(team => !eligible.includes(team.number)).map(team => team.number);
 
   useEffect(() => () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -21,19 +20,19 @@ export function TeamWheelDraw({ teams, eligible, title, label, first, disabled =
   useGameStage('draw',{
     heading:spinning ? spinningTitle : title,
     detail:first ? `First team · ${first.name}` : undefined,
-    ...(available.length ? {wheel:{rotation,drawn:dimmed}} : {}),
+    ...(available.length ? {wheel:{rotation,eligible:available.map(team => team.number)}} : {}),
   });
 
   function spin() {
     if (disabled || timer.current !== null || !available.length) return;
-    const drawn = available[Math.floor(Math.random()*available.length)];
-    const sector = 360 / teams.length;
-    const stop = (360 - teams.findIndex(team => team.number === drawn.number)*sector)%360;
-    setRotation(current => current + 4*360 + (stop - current%360 + 360)%360);
+    const index = Math.floor(Math.random()*available.length);
+    const drawn = available[index];
+    setRotation(current => nextWheelRotation(current,index,available.length));
     setSpinning(true);
     timer.current = window.setTimeout(() => {
       timer.current = null;
       setSpinning(false);
+      setRotation(0);
       onDraw(drawn.number);
     },window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : 3000);
   }
@@ -42,7 +41,7 @@ export function TeamWheelDraw({ teams, eligible, title, label, first, disabled =
     <h3>{title}</h3>
     {first && <p role="status">First team · <TeamName team={first} /></p>}
     {available.length > 0 && <>
-      <ChantsWheel rotation={rotation} teams={teams.map(team => ({...team,dimmed:dimmed.includes(team.number)}))} />
+      <ChantsWheel rotation={rotation} teams={available} />
       <button type="button" className="ecc-primary" disabled={spinning || disabled} onClick={spin}>{spinning ? 'Spinning…' : label}</button>
     </>}
   </section></div>;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNow } from './api';
-import { ChantsWheel } from './ChantsWheel';
+import { ChantsWheel, nextWheelRotation } from './ChantsWheel';
 import { useGameStage } from './GameProjection';
 import { canSubmitGameScore } from './Games';
 import { duration, rootEvent, type Game, type Save, type Snapshot } from './model';
@@ -32,11 +32,7 @@ export function ChantsWorkspace({ data, game, save, userId }: { data: Snapshot; 
   const [session, setSession] = useState(() => readSession(data.event.id));
   const now = useNow();
   const teams = data.teams;
-  const sector = 360 / Math.max(1,teams.length);
-  const [rotation, setRotation] = useState(() => {
-    const index = teams.findIndex(team => team.number === session.order.at(-1));
-    return index < 0 ? 0 : (360-index*sector)%360;
-  });
+  const [rotation, setRotation] = useState(0);
   const spinTimer = useRef<number | null>(null);
   const [spinning, setSpinning] = useState(false);
   const order = session.order.flatMap(number => teams.filter(team => team.number === number));
@@ -55,7 +51,7 @@ export function ChantsWorkspace({ data, game, save, userId }: { data: Snapshot; 
   } : {
     heading:spinning ? 'Drawing presentation order' : remainingTeams.length ? 'Presentation order' : 'Presentations complete',
     lines:order.map((team,index) => `${index+1}. ${team.name}`),
-    ...(remainingTeams.length ? {wheel:{ rotation, drawn:order.map(item => item.number) }} : {}),
+    ...(remainingTeams.length ? {wheel:{rotation,eligible:remainingTeams.map(item => item.number)}} : {}),
   });
 
   useEffect(() => {
@@ -68,16 +64,16 @@ export function ChantsWorkspace({ data, game, save, userId }: { data: Snapshot; 
 
   function spin() {
     if (team || spinTimer.current !== null || !remainingTeams.length) return;
-    const selected = remainingTeams[Math.floor(Math.random()*remainingTeams.length)];
-    const index = teams.findIndex(team => team.number === selected.number);
-    const stop = (360-index*sector)%360;
+    const index = Math.floor(Math.random()*remainingTeams.length);
+    const selected = remainingTeams[index];
     setSpinning(true);
-    setRotation(current => current+4*360+(stop-current%360+360)%360);
+    setRotation(current => nextWheelRotation(current,index,remainingTeams.length));
     const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : spinDuration;
     spinTimer.current = window.setTimeout(() => {
       spinTimer.current = null;
       setSession(previous => ({order:[...previous.order,selected.number],active:{team:selected.number,deadline:null}}));
       setSpinning(false);
+      setRotation(0);
     },duration);
   }
 
@@ -107,7 +103,7 @@ export function ChantsWorkspace({ data, game, save, userId }: { data: Snapshot; 
         </section> : <section className="ecc-chants-draw" aria-label="Presentation order">
           <h3>{teams.length && !remainingTeams.length ? 'Presentations complete' : 'Spin for presentation order'}</h3>
           {remainingTeams.length > 0 && <>
-            <ChantsWheel rotation={rotation} teams={teams.map(item => ({...item,dimmed:session.order.includes(item.number)}))} />
+            <ChantsWheel rotation={rotation} teams={remainingTeams} />
             <p className="ecc-chants-pick" role="status">{spinning ? 'Spinning…' : `${remainingTeams.length} teams in the draw`}</p>
             <button type="button" className="ecc-primary" disabled={spinning} onClick={spin}>
               {order.length ? 'Spin for next team' : 'Spin for first team'}
