@@ -168,7 +168,11 @@ export function LiveControl({ data }: { data: Snapshot }) {
 export function DisplayControl({ data, save }: { data: Snapshot; save: Save }) {
   const confirm = useConfirm();
   const canPublish = isLead(data.role) || data.role === 'technical';
-  return <Panel title="Audience display" actions={<a className="ecc-button ecc-primary" href={displayPath + '/' + data.event.id} target="_blank" rel="noreferrer">Open live display ↗</a>}>
+  return <Panel title="Audience display" actions={<div className="ecc-actions">
+    {(isLead(data.role) || data.role === 'facilitator') && <a className="ecc-button"
+      href={`${displayPath}/${data.event.id}/seating`} target="_blank" rel="noreferrer">Open seating display ↗</a>}
+    <a className="ecc-button ecc-primary" href={displayPath + '/' + data.event.id} target="_blank" rel="noreferrer">Open live display ↗</a>
+  </div>}>
     <p className="ecc-muted">On screen · {data.display && data.display.mode !== 'idle' ? data.display.mode : 'Standing by'}</p>
     {canPublish && <>
       <div className="ecc-actions">

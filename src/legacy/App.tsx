@@ -20,6 +20,7 @@ const Contact = lazy(() => import("./pages/Contact"));
 const RootsRegistration = lazy(() => import("./pages/RootsRegistration"));
 const EventControl = lazy(() => import("../event-control/EventControl"));
 const EventAudienceDisplay = lazy(() => import("../event-control/AudienceDisplay"));
+const EventSeatingDisplay = lazy(() => import("../event-control/SeatingDisplay"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Auth = lazy(() => import("./pages/Auth"));
 const Teams = lazy(() => import("./pages/Teams"));
@@ -91,6 +92,7 @@ const App = () => (
               <Route path="/roots" element={<LegacyRedirect to="/key&roots" />} />
               <Route path={`${controlPath}/:eventKey?/:view?`} element={<EventControl />} />
               <Route path={`${displayPath}/:eventKey`} element={<EventAudienceDisplay />} />
+              <Route path={`${displayPath}/:eventKey/seating`} element={<EventSeatingDisplay />} />
               <Route path="/corporate-team-bonding" element={<LegacyRedirect to="/hire-us/corporate" />} />
               <Route path="/hire-us" element={<HireUs />} />
               <Route path="/hire-us/corporate" element={<CorporateTeamBonding />} />

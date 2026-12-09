@@ -1,0 +1,42 @@
+.ecc-seating {
+  display:flex;
+  flex-direction:column;
+  gap:clamp(1.25rem,3vw,2.5rem);
+  padding:clamp(1rem,3.5vw,3.5rem);
+  background:var(--ecc-forest);
+  color:var(--ecc-paper);
+}
+.ecc-seating-header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:.75rem;
+}
+.ecc-seating-header .ecc-brand-logo { width:clamp(3rem,5vw,5rem); height:clamp(3rem,5vw,5rem); }
+.ecc-seating-header > span { color:#c4d5c9; }
+.ecc-seating-board { width:min(100%,84rem); margin:auto; text-align:center; }
+.ecc-seating-board > p { font-size:clamp(1rem,1.8vw,1.45rem); margin-block:.6rem; }
+.ecc-seating-board h1 { font-size:clamp(3.5rem,8vw,8rem); line-height:1; color:var(--ecc-lime); }
+.ecc-seating-board h2 { font-size:clamp(1.5rem,3vw,3rem); overflow-wrap:anywhere; margin-top:.5rem; }
+.ecc-seating-board .ecc-dot { display:inline-block; width:.7em; height:.7em; vertical-align:.1em; }
+.ecc-seating .ecc-seating-names {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));
+  gap:.6rem .9rem;
+  list-style:none;
+  margin:clamp(1rem,3vw,2rem) 0 0;
+  padding:0;
+}
+.ecc-seating-names li {
+  padding:.55rem .75rem;
+  border:1px solid #648276;
+  border-radius:.5rem;
+  font-size:clamp(1rem,2vw,1.8rem);
+  overflow-wrap:anywhere;
+}
+.ecc-seating-controls { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.55rem; }
+.ecc-seating-controls label { max-width:100%; }
+.ecc-seating-controls select { max-width:100%; width:min(15rem,100%); }
+.ecc-seating a.ecc-button { color:var(--ecc-ink); }
+.ecc-seating :focus-visible { outline-color:var(--ecc-lime); }

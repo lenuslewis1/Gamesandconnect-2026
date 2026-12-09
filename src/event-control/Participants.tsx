@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Download, Printer, Search, UserRoundCheck } from 'lucide-react';
 import { getPrivateDetails } from './api';
 import { useConfirm } from './ConfirmDialog';
-import { isClerk, isLead, participantExport, previewAllocation, standings, teamFor, time, usesCheckIn, type Person, type RegistrationDetails, type Save, type Snapshot } from './model';
+import { displayPath, isClerk, isLead, participantExport, previewAllocation, standings, teamFor, time, usesCheckIn, type Person, type RegistrationDetails, type Save, type Snapshot } from './model';
 import { Empty, Field, Form, Panel, TeamName, TextField } from './ui';
 
 const organisations = ['Roots Hospitality International', 'Key Architectural', 'Other / Invited Guest'];
@@ -148,6 +148,7 @@ export function Teams({ data, save }: { data: Snapshot; save: Save }) {
   const ranked = data.scores.some(score => score.status === 'approved') ? standings(data.teams,data.scores) : [];
   return <>
     <Panel title="Team allocation" actions={<div className="ecc-actions">
+      <a className="ecc-button" href={`${displayPath}/${data.event.id}/seating`} target="_blank" rel="noreferrer">Open seating display ↗</a>
       {editable && <button onClick={() => participantExport(data.event, [...data.people].sort((a,b) => (a.team ?? 999) - (b.team ?? 999)), data.teams)}><Download size={16} /> Export teams</button>}
       <button onClick={() => window.print()}><Printer size={16} /> Print</button>
       {editable && <button className="ecc-primary" disabled={!remaining.length || !data.teams.length} onClick={() => setPreview(previewAllocation(data.teams, data.people))}>Preview allocation</button>}
@@ -175,7 +176,7 @@ export function Teams({ data, save }: { data: Snapshot; save: Save }) {
           if (editable && dragged) void save('assign', { person: dragged, team: team.number });
           setDragged(''); setHoverTarget(null);
         }}>
-        <h2><TeamName team={team} /></h2><p>{members.length} assigned{usesCheckIn(data.event.id) && ' · ' + members.filter(person => person.checked_at).length + ' checked in'}</p>
+        <h2><TeamName team={team} /></h2><p>Table {team.number} · {members.length} assigned{usesCheckIn(data.event.id) && ' · ' + members.filter(person => person.checked_at).length + ' checked in'}</p>
         <p className="ecc-muted">{unique(members.map(person => person.organisation)).map(([org]) => org + ' ' + members.filter(person => person.organisation === org).length).join(' · ')}</p>
         <p className="ecc-muted">Captain {members.find(person => person.id === team.captain)?.full_name ?? 'unassigned'} · Deputy {members.find(person => person.id === team.deputy)?.full_name ?? 'unassigned'}</p>
         {standing && <p><strong>{standing.points} pts</strong> · Rank {standing.rank}</p>}
