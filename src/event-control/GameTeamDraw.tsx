@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CharadesPlayer } from './CharadesPlayer';
+import { canSubmitGameScore } from './Games';
 import { useGameStage } from './GameProjection';
 import { GameRound } from './GameRound';
 import { TeamWheelDraw } from './TeamWheelDraw';
@@ -10,7 +11,9 @@ export function GameTeamDraw({ data, game, save, userId }: { data: Snapshot; gam
   const [drawn, setDrawn] = useState<number[]>([]);
   const [teamNumber, setTeamNumber] = useState<number>();
   const teams = data.teams;
-  const remaining = teams.filter(team => !drawn.includes(team.number));
+  const scored = new Set(data.scores.filter(score => score.game === game.id && score.status === 'approved').map(score => score.team));
+  const remaining = teams.filter(team => !drawn.includes(team.number) &&
+    (!canSubmitGameScore(data,game,userId) || !scored.has(team.number)));
   const current = teams.find(team => team.number === teamNumber);
 
   useGameStage('fixtures',current ? {heading:'Selected team',team:current.name} : remaining.length ? undefined : {heading:'Team order complete'});

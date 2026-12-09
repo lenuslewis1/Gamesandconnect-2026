@@ -17,7 +17,7 @@ import { rootsGameRules } from './rootsGameRules';
 import { Panel, TeamName } from './ui';
 
 const gameTabLabels: Readonly<Record<string,string>> = {
-  chants:'Chants', jenga:'Jenga', limbo:'Limbo', charades:'Charades', kahoot:'Kahoot', fitness:'Fitness', tug:'Tug of War', reaction:'Reaction',
+  chants:'Chants', jenga:'Jenga', limbo:'Limbo', charades:'Charades', kahoot:'Kahoot', fitness:'Fitness', tug:'Tug of War', reaction:'Reaction Game',
 };
 
 export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
@@ -83,20 +83,25 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
       {publish => <>
       <div className="ecc-actions">
         {publish}
-        <button type="button" disabled={resetting} onClick={() => {
+        <button type="button" disabled={resetting} onClick={async () => {
+          if (!await confirm({title:'Return to game rules?',description:'This clears the current unsaved round and team draw.',action:'Return to rules'})) return;
           onSelect();
           if (game.id === 'chants') clearChantsSession(data.event.id);
           setRoundVersion(version => version+1);
           void refresh();
-        }} aria-describedby="ecc-restart-note"><RotateCcw size={17} aria-hidden="true" /> Restart game</button>
-        <small id="ecc-restart-note" className="ecc-muted">Clears the current round and reloads saved results.</small>
-        {lead && <button type="button" disabled={resetting} onClick={() => void resetGame(game)}>
-          {resetting ? 'Resetting game…' : 'Reset game records'}
-        </button>}
+        }}><RotateCcw size={17} aria-hidden="true" /> Review rules</button>
+        {lead && <details><summary>Game options</summary>
+          <button type="button" disabled={resetting} onClick={() => void resetGame(game)}>
+            {resetting ? 'Resetting game…' : 'Reset game records'}
+          </button>
+        </details>}
       </div>
       <GameRulesStep key={`${game.id}:${roundVersion}`} game={game} rules={rules}>
         {lead && slot && canStart && <div className="ecc-actions"><button type="button" className="ecc-primary"
           onClick={() => void save('activity',{id:slot.id,command:'start'})}>Start game</button></div>}
+        {lead && slot && active && active.id !== slot.id && <p className="ecc-muted">
+          Complete {active.title} in Programme &amp; Timers to start this game.
+        </p>}
         {game.id === 'chants' && <ChantsWorkspace data={data} game={game} save={save} userId={userId} />}
         {['jenga','tug'].includes(game.id) && <FixtureBallot data={data} gameId={game.id} />}
         {game.id === 'limbo' && (data.event.id === rootEvent

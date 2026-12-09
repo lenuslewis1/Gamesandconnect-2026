@@ -28,7 +28,8 @@ export default function AudienceDisplay() {
       {data?.mode === 'activity' && activity && stage ? <div className={fitnessExercise ? 'ecc-audience-exercise' : undefined}>
         <div>
           <p>{activity.title}{stage.team ? ` · ${stage.team}` : ''}</p>
-          <h1>{prompt || stage.heading}</h1>
+          <h1 className={!prompt && ['Blue','Red','Yellow'].includes(stage.heading) ? 'ecc-colour-call' : undefined}
+            data-colour={!prompt ? stage.heading : undefined}>{prompt || stage.heading}</h1>
           {stage.wheel && <ChantsWheel rotation={stage.wheel.rotation} teams={stage.wheel.teams} />}
           {stageSeconds !== undefined && (!stage.prompt || prompt) &&
             <strong className="ecc-screen-clock" role="timer" aria-label="Time remaining">{duration(stageSeconds)}</strong>}

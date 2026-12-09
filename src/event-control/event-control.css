@@ -229,10 +229,6 @@
 .ecc-charades-stage:is(:fullscreen, [data-ecc-expanded]) .ecc-charades-word h3 { font-size: clamp(3rem, 12vw, 12rem); }
 .ecc-charades-result { text-align:center; }
 .ecc-charades-result .ecc-actions { margin-top:.6rem; }
-.ecc-charades-picker { width:min(26rem, calc(100% - 2rem)); padding:1.35rem; color:var(--ecc-ink); background:var(--ecc-white); border:1px solid var(--ecc-line); border-radius:1rem; }
-.ecc-charades-picker::backdrop { background:#0b1b1499; }
-.ecc-charades-picker form { display:grid; gap:.95rem; }
-.ecc-charades-picker .ecc-actions { justify-content:flex-end; }
 .ecc-ballot { display: grid; gap: 1rem; margin-top: 1rem; }
 .ecc-ballot-round, .ecc-ballot-champion { background: #f1f5ed; border-radius: .75rem; padding: .9rem; }
 .ecc-ballot-matches { padding-left: 1.5rem; display: grid; gap: .65rem; margin-block: .65rem; }
@@ -306,6 +302,10 @@
 .ecc-game-metric { display:flex; align-items:baseline; flex-wrap:wrap; gap:.5rem; }
 .ecc-reaction-command { flex-direction:column; align-items:center; padding-block:1rem; text-align:center; }
 .ecc-reaction-command strong { font-size:clamp(3.4rem,12vw,9rem); }
+.ecc .ecc-colour-call { display:inline-block; padding:.25em .5em; border-radius:.18em; }
+.ecc .ecc-colour-call[data-colour=Blue] { background:#175ad2; color:#fff; }
+.ecc .ecc-colour-call[data-colour=Red] { background:#bf272d; color:#fff; }
+.ecc .ecc-colour-call[data-colour=Yellow] { background:#ffdc35; color:#0b1b14; }
 .ecc-game-players { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.55rem; list-style:none; padding:0; }
 .ecc-game-players li { display:grid; align-content:start; gap:.5rem; padding:.7rem; border:1px solid rgba(255,255,255,.25); border-radius:.5rem; }
 .ecc-game-results li { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem .75rem; padding:.65rem 0; }

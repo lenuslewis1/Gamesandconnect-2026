@@ -46,8 +46,8 @@ export const rootsGameRules = [
   },
   {
     id: 'reaction',
-    name: 'Left & Right Reaction Challenge',
-    howToPlay: 'Choose five representatives. Move left or right as the facilitator calls each direction. A player who moves incorrectly is eliminated.',
+    name: 'Reaction Game',
+    howToPlay: 'Choose five representatives. React to the colour called by the facilitator: Blue, Red or Yellow. A player who reacts incorrectly is eliminated.',
     scoring: 'Earn 1 point for each correct movement.',
   },
 ] as const;

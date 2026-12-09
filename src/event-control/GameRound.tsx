@@ -11,7 +11,7 @@ const gameInstructions: Record<string, string> = {
   kahoot: 'Run the quiz in Kahoot. Use the timer for the quiz and record the team’s final score here.',
   fitness: 'Run the three stations. Enter each official station rank after all teams have competed.',
   tug: 'Use the ballot to run the knockout. Enter each team’s official finishing place after the final.',
-  reaction: 'Call the displayed direction, mark players who are out, then record the survivors before drawing again.',
+  reaction: 'Call the displayed colour. Mark players who react incorrectly as out, then record the survivors before drawing the next colour.',
 };
 
 type Round = { team: Team; result: string | null; saved: boolean };
@@ -74,7 +74,11 @@ export function GameRound({ data, game, save, userId, drawnTeam, onTurnFinished,
           <TextField label="Result for score sheet" name="raw" value={round.result} required maxLength={500} />
           {hint && <p>{hint}</p>}
         </Form> : <p role="status">{round.result}{canScore ? ' · Points already awarded' : ' · Practice result'}</p>}
-        <div className="ecc-actions"><button type="button" onClick={nextTeam}>{drawnTeam ? nextLabel : 'Close result'}</button></div>
+        <div className="ecc-actions"><button type="button" onClick={async () => {
+          if (canScore && scores.get(round.team.number)?.status !== 'approved' &&
+            !await confirm({title:'Leave without saving?',description:'This team’s result has not been saved.',action:'Discard result',destructive:true})) return;
+          nextTeam();
+        }}>{drawnTeam ? nextLabel : 'Close result'}</button></div>
       </> : <>
         <RoundControls game={game} data={data} team={round.team} showQuizTimer={showQuizTimer} review={raw => setRound({...round,result:raw})} />
         <div className="ecc-actions"><button type="button" onClick={async () => {
@@ -204,20 +208,23 @@ function LimboRound({ players, review }: { players: string[]; review: ReviewResu
   </>;
 }
 
+const reactionColours = ['Blue','Red','Yellow'] as const;
+
 function ReactionRound({ players, review }: { players: string[]; review: ReviewResult }) {
-  const [command, setCommand] = useState<'Left' | 'Right' | null>(null);
+  const [command, setCommand] = useState<typeof reactionColours[number] | null>(null);
   const [out, setOut] = useState(players.map(() => false));
   const [totals, setTotals] = useState<number[]>([]);
   const active = out.filter(value => !value).length;
   const total = totals.reduce((sum,value) => sum+value,0);
   useGameStage('play',{heading:command ?? 'Ready for the next call',detail:`${active} still in · ${totals.length} calls recorded`});
   return <>
-    <div className="ecc-game-metric ecc-reaction-command"><strong>{command ?? 'Ready'}</strong>
+    <div className="ecc-game-metric ecc-reaction-command"><strong className={command ? 'ecc-colour-call' : undefined} data-colour={command}>{command ?? 'Ready'}</strong>
       <span>{active} still in · {total} combined survival · {totals.length} calls recorded</span></div>
     <PlayerRows players={players} out={out} setOut={index => setOut(swapStatus(out,index))} />
     <div className="ecc-actions">
       {command ? <button type="button" className="ecc-primary" onClick={() => { setTotals([...totals,active]); setCommand(null); }}>Record survivors</button> :
-        <button type="button" className="ecc-primary" disabled={!active} onClick={() => setCommand(Math.random() < .5 ? 'Left' : 'Right')}>Draw next command</button>}
+        <button type="button" className="ecc-primary" disabled={!active} onClick={() =>
+          setCommand(reactionColours[Math.floor(Math.random()*reactionColours.length)])}>Draw next colour</button>}
       <button type="button" onClick={() => setTotals(totals.slice(0,-1))} disabled={Boolean(command) || !totals.length}>Undo last call</button>
       <button type="button" disabled={Boolean(command)} onClick={() => review(`${total} survival`)}>Review result</button>
     </div>
