@@ -29,7 +29,7 @@ export function useEventData(event: string, user: string | undefined) {
 
 export async function saveEvent(event: string, operation: string, payload: Record<string, unknown>) {
   const params = { event_key: event, payload };
-  const { error } = operation === 'record_score_points' || operation === 'reset_scores' || operation === 'reset_game' || operation === 'record_limbo_points'
+  const { error } = operation === 'record_score_points' || operation === 'reset_scores' || operation === 'reset_game' || operation === 'record_limbo_points' || operation === 'publish_seating'
     ? await supabase.rpc(`event_ops_${operation}`, params)
     : await supabase.rpc('event_ops_save', { ...params, operation });
   if (error) throw error;
@@ -43,7 +43,7 @@ export function useDisplay(event: string) {
   const queryClient = useQueryClient();
   const query = useQuery<DisplaySnapshot | null>({
     queryKey: ['event-screen', event], retry: false,
-    refetchInterval: query => query.state.data?.stage || query.state.data?.mode === 'charades' ? 1000 : 5000,
+    refetchInterval: query => query.state.data?.stage || query.state.data?.mode === 'charades' || query.state.data?.mode === 'seating' ? 1000 : 5000,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase.from('event_ops_display').select('snapshot').eq('event_id', event).abortSignal(signal).maybeSingle();
       if (error) throw error;

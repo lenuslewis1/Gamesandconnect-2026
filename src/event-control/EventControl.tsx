@@ -203,6 +203,7 @@ function EventPicker({ userId, eventKey }: { userId: string; eventKey: string })
 }
 
 const saveMessages: Record<string,string> = {
+  publish_seating: 'Team published to the display.',
   check_in: 'Participant checked in.', undo_check_in: 'Check-in reversed.', walk_in: 'Walk-in registered and checked in.',
   allocate: 'Team assignments published.', submit_score: 'Result saved.', review_score: 'Score decision saved.', record_score_points: 'Championship points saved.',
   display: 'Audience display updated.', create_event: 'Event created.', reset_scores: 'Scores reset.', reset_game: 'Game reset. You can start a fresh round.',

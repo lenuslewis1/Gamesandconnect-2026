@@ -20,7 +20,7 @@
 .ecc-seating-board h1 { font-size:clamp(3.5rem,8vw,8rem); line-height:1; color:var(--ecc-lime); }
 .ecc-seating-board h2 { font-size:clamp(1.5rem,3vw,3rem); overflow-wrap:anywhere; margin-top:.5rem; }
 .ecc-seating-board .ecc-dot { display:inline-block; width:.7em; height:.7em; vertical-align:.1em; }
-.ecc-seating .ecc-seating-names {
+.ecc-seating-board .ecc-seating-names {
   display:grid;
   grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));
   gap:.6rem .9rem;
@@ -28,13 +28,16 @@
   margin:clamp(1rem,3vw,2rem) 0 0;
   padding:0;
 }
-.ecc-seating-names li {
+.ecc-seating-board .ecc-seating-names li {
+  display:block;
+  text-align:center;
   padding:.55rem .75rem;
   border:1px solid #648276;
   border-radius:.5rem;
   font-size:clamp(1rem,2vw,1.8rem);
   overflow-wrap:anywhere;
 }
+.ecc-audience .ecc-seating-board h1 { color:var(--ecc-lime); }
 .ecc-seating-controls { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.55rem; }
 .ecc-seating-controls label { max-width:100%; }
 .ecc-seating-controls select { max-width:100%; width:min(15rem,100%); }

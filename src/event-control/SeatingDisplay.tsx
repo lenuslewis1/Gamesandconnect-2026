@@ -2,24 +2,25 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
-import { useEventData } from './api';
-import { controlPath, displayPath, isLead, rootEvent } from './model';
-import { Dot, EventBrand } from './ui';
+import { useDisplay, useEventData } from './api';
+import { controlPath, displayPath, rootEvent } from './model';
+import { canViewSeating, SeatingBoard, seatingMembers } from './SeatingBoard';
+import { EventBrand } from './ui';
 import './event-control.css';
-import './seating.css';
 
 export default function SeatingDisplay() {
   const { eventKey = rootEvent } = useParams();
   const [search, setSearch] = useSearchParams();
   const { user, loading } = useAuth();
   const { data, isError, isPending } = useEventData(eventKey, user?.id);
-  const allowed = data && (isLead(data.role) || data.role === 'facilitator' || data.role === 'check_in');
+  const { data: display } = useDisplay(eventKey);
+  const allowed = data && canViewSeating(data.role);
   const teams = allowed ? data.teams : [];
-  const index = Math.max(0, teams.findIndex(team => String(team.number) === search.get('table')));
+  const publishedTable = display?.mode === 'seating' ? display.seating?.number : undefined;
+  const selectedTable = publishedTable === undefined ? search.get('table') : String(publishedTable);
+  const index = Math.max(0, teams.findIndex(team => String(team.number) === selectedTable));
   const table = teams[index];
-  const members = allowed && table
-    ? data.people.filter(person => person.team === table.number && person.attendance !== 'No')
-    : [];
+  const members = allowed && table ? seatingMembers(data,table.number) : [];
   const teamsPath = `${controlPath}/${eventKey}/teams`;
 
   function showTable(number: number) {
@@ -33,15 +34,9 @@ export default function SeatingDisplay() {
       {allowed && <span>{data.event.name}</span>}
     </header>
     {table ? <>
-      <section className="ecc-seating-board" aria-labelledby="seating-table">
-        <p>Find your seat</p>
-        <h1 id="seating-table">Table {table.number}</h1>
-        <h2><Dot colour={table.colour} /> {table.name}</h2>
-        {members.length ? <ul className="ecc-seating-names">
-          {members.map(person => <li key={person.id}>{person.full_name}</li>)}
-        </ul> : <p>No participants are assigned to this table yet.</p>}
-      </section>
+      <SeatingBoard table={table} members={members} />
       <nav className="ecc-seating-controls" aria-label="Choose a table">
+        {publishedTable === undefined ? <>
         <button type="button" disabled={index === 0} onClick={() => showTable(teams[index-1].number)}>
           <ChevronLeft size={18} aria-hidden="true" /> Previous table
         </button>
@@ -51,6 +46,7 @@ export default function SeatingDisplay() {
         <button type="button" disabled={index === teams.length-1} onClick={() => showTable(teams[index+1].number)}>
           Next table <ChevronRight size={18} aria-hidden="true" />
         </button>
+        </> : <span>Following the published team</span>}
         <Link className="ecc-button" to={`${displayPath}/${eventKey}`}>Return to live display</Link>
       </nav>
     </> : <section className="ecc-seating-board" aria-label="Team seating">

@@ -725,5 +725,25 @@ test('Roots event migration connects the registration roster and enforces event 
     assert.deepEqual(await points('tug'),[0,0,0,0,0,5,0,0,0,0]);
     await resetGame({game:'tug',expected:expectedScores(await gameScores('tug'))});
     assert.deepEqual(await gameScores('tug'),[]);
+
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261209163927_event_team_seating_projection.sql',folder),'utf8'));
+    const publishSeating = team => db.query('select public.event_ops_publish_seating($1,$2)',[event,{team}]);
+    await as(users.judge);
+    await assert.rejects(publishSeating(1),/only an event lead or technical coordinator/i);
+    await as(users.technical);
+    await assert.rejects(publishSeating(101),/select a team/i);
+    await publishSeating(2);
+    await as(users.lead);
+    await publishSeating(1);
+    await as(null);
+    await assert.rejects(publishSeating(2),/permission denied/i);
+    const seating = await screen();
+    assert.equal(seating.mode,'seating');
+    assert.deepEqual(seating.seating,{number:1,name:'Red',colour:'#C53B49'});
+    assert.ok(!JSON.stringify(seating).includes('Ama Test'));
+    await as(users.lead);
+    await save('display',{command:'announcement',message:'Please take your seats'});
+    assert.equal((await screen()).mode,'announcement');
   } finally { await db.close(); }
 });

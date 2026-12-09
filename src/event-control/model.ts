@@ -67,10 +67,11 @@ export type GameDisplayFrame = GameDisplayStage & {
   prompt_id?: string;
 };
 export type DisplaySnapshot = {
-  event: string; venue: string; mode: 'activity' | 'announcement' | 'leaderboard' | 'charades' | 'idle'; points_cap: number;
+  event: string; venue: string; mode: 'activity' | 'announcement' | 'leaderboard' | 'charades' | 'seating' | 'idle'; points_cap: number;
   activity?: Pick<Activity, 'id' | 'title' | 'status' | 'deadline' | 'paused_seconds'>; announcement?: string;
   stage?: GameDisplayStage & { wheel?: { rotation: number; teams: ChantsWheelTeam[] }; prompt?: string };
   leaderboard?: { name: string; colour: string; points: number }[]; final?: boolean;
+  seating?: Pick<Team, 'number' | 'name' | 'colour'>;
   charades?: { state: 'ready' | 'playing' | 'finished'; team?: string; prompt?: string; correct?: number; deadline?: Timestamp };
 };
 export type Snapshot = {

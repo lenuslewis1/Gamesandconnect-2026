@@ -168,6 +168,7 @@ export function Teams({ data, save }: { data: Snapshot; save: Save }) {
       const standing = ranked.find(row => row.number === team.number);
       const gameScores = data.scores.filter(score => score.team === team.number && score.status === 'approved');
       const representatives = data.representatives.filter(row => row.team === team.number);
+      const onDisplay = data.display?.mode === 'seating' && data.display.seating?.number === team.number;
       return <article className="ecc-team-card" key={team.number} data-drag-target={hoverTarget === team.number}
         onDragOver={event => { if (editable && dragged) { event.preventDefault(); setHoverTarget(team.number); } }}
         onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setHoverTarget(null); }}
@@ -177,6 +178,8 @@ export function Teams({ data, save }: { data: Snapshot; save: Save }) {
           setDragged(''); setHoverTarget(null);
         }}>
         <h2><TeamName team={team} /></h2><p>Table {team.number} · {members.length} assigned{usesCheckIn(data.event.id) && ' · ' + members.filter(person => person.checked_at).length + ' checked in'}</p>
+        {editable && <button type="button" disabled={onDisplay} aria-label={`Publish ${team.name} to the display`}
+          onClick={() => void save('publish_seating',{team:team.number})}>{onDisplay ? 'On display' : 'Publish team'}</button>}
         <p className="ecc-muted">{unique(members.map(person => person.organisation)).map(([org]) => org + ' ' + members.filter(person => person.organisation === org).length).join(' · ')}</p>
         <p className="ecc-muted">Captain {members.find(person => person.id === team.captain)?.full_name ?? 'unassigned'} · Deputy {members.find(person => person.id === team.deputy)?.full_name ?? 'unassigned'}</p>
         {standing && <p><strong>{standing.points} pts</strong> · Rank {standing.rank}</p>}

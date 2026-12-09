@@ -5,6 +5,7 @@ import { ChantsWheel } from './ChantsWheel';
 import { useDisplay, useNow } from './api';
 import { fitnessExercises } from './fitnessExercises';
 import { FullscreenButton } from './FullscreenButton';
+import { PublishedSeating } from './SeatingBoard';
 import { duration, remaining, rootEvent, rootsTeamSetupId, statusLabels, teamSetupInstructions } from './model';
 import { Dot, EventBrand } from './ui';
 import './event-control.css';
@@ -32,7 +33,8 @@ export default function AudienceDisplay() {
       <FullscreenButton target={display} name="Audience display" />
     </header>
     <div className="ecc-audience-body">
-      {data?.mode === 'activity' && activity && stage ? <div className={fitnessExercise ? 'ecc-audience-exercise' : undefined}>
+      {data?.mode === 'seating' && data.seating ? <PublishedSeating eventId={eventKey} table={data.seating} /> :
+      data?.mode === 'activity' && activity && stage ? <div className={fitnessExercise ? 'ecc-audience-exercise' : undefined}>
         <div>
           <p>{activity.title}{stage.team ? ` · ${stage.team}` : ''}</p>
           <h1 className={!prompt && ['Blue','Red','Yellow'].includes(stage.heading) ? 'ecc-colour-call' : undefined}

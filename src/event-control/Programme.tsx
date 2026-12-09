@@ -168,12 +168,14 @@ export function LiveControl({ data }: { data: Snapshot }) {
 export function DisplayControl({ data, save }: { data: Snapshot; save: Save }) {
   const confirm = useConfirm();
   const canPublish = isLead(data.role) || data.role === 'technical';
+  const seating = data.display?.mode === 'seating' ? data.display.seating : undefined;
   return <Panel title="Audience display" actions={<div className="ecc-actions">
     {(isLead(data.role) || data.role === 'facilitator') && <a className="ecc-button"
       href={`${displayPath}/${data.event.id}/seating`} target="_blank" rel="noreferrer">Open seating display ↗</a>}
     <a className="ecc-button ecc-primary" href={displayPath + '/' + data.event.id} target="_blank" rel="noreferrer">Open live display ↗</a>
   </div>}>
-    <p className="ecc-muted">On screen · {data.display && data.display.mode !== 'idle' ? data.display.mode : 'Standing by'}</p>
+    <p className="ecc-muted">On screen · {seating ? `Table ${seating.number} · ${seating.name}` :
+      data.display && data.display.mode !== 'idle' ? data.display.mode : 'Standing by'}</p>
     {canPublish && <>
       <div className="ecc-actions">
         <button onClick={() => void save('display', { command: 'leaderboard' })}>Publish approved leaderboard</button>
@@ -184,6 +186,12 @@ export function DisplayControl({ data, save }: { data: Snapshot; save: Save }) {
         }}>Publish final results</button>}
         <button onClick={() => void save('display', { command: 'clear' })}>Clear display</button>
       </div>
+      {data.teams.length > 0 && <Form label="Publish team" onSave={values => save('publish_seating',values)}>
+        <Field label="Team for the display"><select name="team" required defaultValue={seating?.number ?? ''}>
+          <option value="" disabled>Select a team</option>
+          {data.teams.map(team => <option key={team.number} value={team.number}>Table {team.number} · {team.name}</option>)}
+        </select></Field>
+      </Form>}
       <Form label="Show activity" onSave={values => save('display', { ...values, command: 'activity' })}>
         <Field label="Activity for the display"><select name="id" required defaultValue=""><option value="" disabled>Select an activity</option>
           {data.activities.map(activity => <option key={activity.id} value={activity.id}>{activity.title}</option>)}</select></Field>
