@@ -1,19 +1,24 @@
+import { useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { ChantsWheel } from './ChantsWheel';
 import { useDisplay, useNow } from './api';
 import { fitnessExercises } from './fitnessExercises';
+import { FullscreenButton } from './FullscreenButton';
 import { duration, remaining, rootEvent, rootsTeamSetupId, statusLabels, teamSetupInstructions } from './model';
 import { Dot, EventBrand } from './ui';
 import './event-control.css';
 
 export default function AudienceDisplay() {
+  const display = useRef<HTMLElement>(null);
   const { eventKey = rootEvent } = useParams();
   const { data, isError } = useDisplay(eventKey);
   const now = useNow();
   const activity = data?.activity;
   const teamSetup = eventKey === rootEvent && activity?.id === rootsTeamSetupId;
-  const stage = activity && !['completed','skipped','paused'].includes(activity.status) ? data?.stage : undefined;
+  const showStage = activity && !['skipped','paused'].includes(activity.status) &&
+    (activity.status !== 'completed' || /\bchampion\b/i.test(data?.stage?.heading ?? ''));
+  const stage = showStage ? data?.stage : undefined;
   const fitnessExercise = stage && fitnessExercises.find(({name}) =>
     stage.heading === `${name} timer` || stage.heading.startsWith(`${name} · `));
   const stageSeconds = stage?.deadline ? Math.max(0,Math.ceil((Date.parse(stage.deadline)-now)/1000)) : stage?.seconds;
@@ -21,9 +26,11 @@ export default function AudienceDisplay() {
   const charades = data?.charades;
   const charadesLeft = charades?.deadline ? Math.max(0,Math.ceil((Date.parse(charades.deadline)-now)/1000)) : 0;
   const showPrompt = charades?.state === 'playing' && charadesLeft > 0;
-  return <main className="ecc ecc-audience">
+  return <main className="ecc ecc-audience" ref={display}>
     <Helmet><title>{data?.event ? data.event + ' | Live Display' : 'Games & Connect | Live Display'}</title><meta name="robots" content="noindex, nofollow" /></Helmet>
-    <header><EventBrand />{data && <span className="ecc-audience-event">{data.event}</span>}</header>
+    <header><EventBrand />{data && <span className="ecc-audience-event">{data.event}</span>}
+      <FullscreenButton target={display} name="Audience display" />
+    </header>
     <div className="ecc-audience-body">
       {data?.mode === 'activity' && activity && stage ? <div className={fitnessExercise ? 'ecc-audience-exercise' : undefined}>
         <div>

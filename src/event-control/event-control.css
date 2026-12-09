@@ -161,6 +161,9 @@
 .ecc .ecc-auth-link { color:var(--ecc-forest); font-weight:650; text-decoration:underline; text-underline-offset:.15em; }
 .ecc-rehearsal-signin { margin-top:1rem; padding-top:1rem; border-top:1px solid var(--ecc-line); }
 .ecc-audience { display:flex; flex-direction:column; justify-content:space-between; background:var(--ecc-forest); color:var(--ecc-paper); padding:clamp(1.15rem,4vw,4rem); }
+.ecc-audience:is(:fullscreen,[data-ecc-expanded]) { width:100%; height:100dvh; overflow:auto; }
+.ecc-audience[data-ecc-expanded] { position:fixed; inset:0; z-index:100; }
+.ecc-audience .ecc-fullscreen-button { background:transparent; color:var(--ecc-paper); border-color:#507061; font-size:.85rem; }
 .ecc-audience header { display:flex; flex-wrap:wrap; align-items:center; gap:.65rem; font-weight:650; font-size:clamp(1.1rem,2vw,2rem); }
 .ecc-audience .ecc-brand-logo { width:clamp(3.5rem,6vw,6rem); height:clamp(3.5rem,6vw,6rem); }
 .ecc-audience .ecc-brand strong { font-size:1em; }

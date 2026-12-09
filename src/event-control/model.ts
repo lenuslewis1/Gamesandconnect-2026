@@ -8,12 +8,12 @@ export const gameView = (gameId: string) => `games?game=${encodeURIComponent(gam
 
 const rootsGameResults: Readonly<Record<string,string>> = {
   chants: 'Enter the judges’ points from 0 to 10.',
-  jenga: 'Enter the number of successful moves. Each move adds 2 points.',
-  limbo: 'Use the Limbo game tab to award one point per survivor when fewer than 10 participants remain across all teams.',
+  jenga: 'Record the two tower-group winners and the final winner in the Jenga game tab. The winner earns 10 points, the runner-up 5, and other participating teams 2.',
+  limbo: 'Use the Limbo game tab to record total successful passes. Each team earns 3 participation points plus 1 point per successful pass.',
   charades: 'Enter the number of correct guesses. A scored Charades round automatically adds 2 points per correct guess.',
   kahoot: 'Enter the number of correct answers with the word “correct”, such as 12 correct. Each correct answer adds 2 points.',
   fitness: 'Enter measurements as 12 push-ups, 25 seconds plank, 15 squats to award game points. For placement scoring, enter the official ranks as 2 + 4 + 1.',
-  tug: 'Enter the team’s official finishing place after the knockout, from 1 to 10.',
+  tug: 'Record match winners in the Tug of War game tab. Each match win earns 5 points and each loss earns 0. Byes earn no points.',
   reaction: 'Enter the team’s combined survival score.',
 };
 

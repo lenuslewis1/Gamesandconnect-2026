@@ -19,6 +19,8 @@ type Change = { operation: 'publish_round'; teams: number[]; revision: number }
 export function FixtureBallot({ data, gameId, station }: { data: Snapshot; gameId: string; station?: FitnessStation }) {
   const ballotKey = station ? `${gameId}:${station.id}` : gameId;
   return <Panel title={station ? `${station.name} knockout` : gameId === 'jenga' ? 'Jenga matchups' : 'Team ballot'} className="ecc-fixture-panel" fullscreen>
+    {data.event.id === 'roots-2026' && gameId === 'tug' &&
+      <p>Record each match winner to add 5 points automatically. A loss earns 0 points. Byes and second-chance draws earn no points.</p>}
     <div className="ecc-fixture-body"><div className="ecc-fixture-viewport">
       <GameBallot key={ballotKey} data={data} gameId={gameId} station={station} />
     </div></div>
@@ -56,6 +58,7 @@ function GameBallot({ data, gameId, station }: { data: Snapshot; gameId: string;
     onSuccess: async next => {
       await client.cancelQueries({ queryKey: key });
       client.setQueryData(key, next);
+      void client.invalidateQueries({queryKey:['event-control',data.event.id]});
       setPreview(null);
     },
     onError: () => void ballot.refetch(),
@@ -180,7 +183,7 @@ function GameBallot({ data, gameId, station }: { data: Snapshot; gameId: string;
   </div>;
 }
 
-function FitnessNominees({ data, ballot, onSave, disabled }: {
+export function FitnessNominees({ data, ballot, onSave, disabled }: {
   data: Snapshot; ballot: Ballot; onSave: (team: number, person: string) => Promise<boolean>; disabled: boolean;
 }) {
   const [selectedTeam, setSelectedTeam] = useState('');

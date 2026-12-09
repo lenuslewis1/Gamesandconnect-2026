@@ -3,7 +3,7 @@ import { Check, Pause, Play, SkipForward } from 'lucide-react';
 import { FullscreenButton } from './FullscreenButton';
 import { canSubmitGameScore } from './Games';
 import { useConfirm } from './ConfirmDialog';
-import { displayPath, rootEvent } from './model';
+import { displayPath } from './model';
 import type { Item, Save, Snapshot, Team } from './model';
 import { Field, Panel } from './ui';
 import { useGameStage } from './GameProjection';
@@ -26,7 +26,7 @@ type Round = {
 };
 
 export function CharadesPlayer({ data, save, userId, drawnTeam, onTurnFinished }: { data: Snapshot; save: Save; userId: string; drawnTeam: Team; onTurnFinished: () => void }) {
-  const roundSeconds = data.event.id === rootEvent ? 60 : 120;
+  const roundSeconds = 120;
   const stage = useRef<HTMLElement>(null);
   const confirm = useConfirm();
   const attemptedRound = useRef<Round | null>(null);

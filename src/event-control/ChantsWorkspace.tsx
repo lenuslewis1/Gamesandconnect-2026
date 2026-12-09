@@ -38,7 +38,7 @@ export function ChantsWorkspace({ data, game, save, userId }: { data: Snapshot; 
   const order = session.order.flatMap(number => teams.filter(team => team.number === number));
   const team = teams.find(item => item.number === session.active?.team);
   const remainingTeams = teams.filter(item => !session.order.includes(item.number));
-  const roundSeconds = data.event.id === rootEvent ? 60 : Math.max(1,Math.floor(360 / Math.max(1,teams.length)));
+  const roundSeconds = data.event.id === rootEvent ? 30 : Math.max(1,Math.floor(360 / Math.max(1,teams.length)));
   const deadline = session.active?.deadline ?? null;
   const remaining = deadline === null ? roundSeconds : Math.min(roundSeconds,Math.max(0,Math.ceil((deadline-now)/1000)));
   const finished = deadline !== null && remaining === 0;

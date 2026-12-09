@@ -645,5 +645,85 @@ test('Roots event migration connects the registration roster and enforces event 
     await awardLimboSurvivors(limboAtNine);
     assert.deepEqual(await points('limbo'),[5,4,0,0,0,0,0,0,0,0]);
     assert.deepEqual(await gameScores('jenga'),awarded);
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261209144316_roots_limbo_three_participants.sql',folder),'utf8'));
+    await as(users.lead);
+    const updatedLimbo = (await snapshot()).games.find(game=>game.id==='limbo');
+    assert.equal(updatedLimbo.representatives,3);
+    await resetScores({scope:'game',game:'limbo',expected:expectedScores(await gameScores('limbo'))});
+    await assert.rejects(awardLimboSurvivors(limboAtNine),/count from 0 to 3/i);
+    await awardLimboSurvivors(atNine.map(row=>({...row,remaining:row.team<=3 ? 3 : 0})));
+    assert.deepEqual(await points('limbo'),[3,3,3,0,0,0,0,0,0,0]);
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261209144925_roots_limbo_participation_pass_points.sql',folder),'utf8'));
+    const recordLimbo = payload => db.query('select public.event_ops_record_limbo_points($1,$2)',[event,payload]);
+    await as(users.lead);
+    await resetScores({scope:'game',game:'limbo',expected:expectedScores(await gameScores('limbo'))});
+    await recordLimbo({team:1,passes:0});
+    assert.deepEqual(await points('limbo'),[3]);
+    await assert.rejects(recordLimbo({team:1,passes:0}),/score changed/i);
+    const initialLimbo = (await gameScores('limbo'))[0];
+    await recordLimbo({team:1,passes:5,updated_at:initialLimbo.updated_at});
+    assert.deepEqual(await points('limbo'),[8]);
+    assert.equal((await gameScores('limbo'))[0].raw,'5 passes + 3 participation');
+    await assert.rejects(recordLimbo({team:2,passes:-1}),/whole number/i);
+    await as(users.facilitator);
+    await assert.rejects(recordLimbo({team:2,passes:2}),/event lead or judge/i);
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261209145241_jenga_two_tower_groups.sql',folder),'utf8'));
+    await as(users.lead);
+    await resetGame({game:'jenga',expected:expectedScores(await gameScores('jenga'))});
+    let jengaGroups = (await db.query('select public.event_ops_fixture_ballot($1,$2) as data',[event,'jenga'])).rows[0].data;
+    const changeGroups = async (operation,payload) => {
+      const result = await db.query('select public.event_ops_change_jenga_groups($1,$2,$3) as data',
+        [event,operation,{...payload,revision:jengaGroups.revision}]);
+      jengaGroups=result.rows[0].data;
+    };
+    await assert.rejects(changeGroups('draw',{teams:[1,1,2,3,4,5,6,7,8,9]}),/ten teams once/i);
+    await changeGroups('draw',{teams:[1,2,3,4,5,6,7,8,9,10]});
+    assert.deepEqual(jengaGroups.rounds[0].groups,[[1,2,3,4,5],[6,7,8,9,10]]);
+    await assert.rejects(changeGroups('group_winner',{group:0,team:6}),/tower group/i);
+    await assert.rejects(changeGroups('final_winner',{team:1}),/both group winners/i);
+    await changeGroups('group_winner',{group:0,team:2});
+    await changeGroups('group_winner',{group:1,team:7});
+    await changeGroups('final_winner',{team:7});
+    assert.equal(jengaGroups.rounds[0].champion,7);
+    assert.deepEqual(await points('jenga'),[2,5,2,2,2,2,10,2,2,2]);
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261209152108_fitness_five_team_heats.sql',folder),'utf8'));
+    await as(users.lead);
+    await resetGame({game:'fitness',expected:expectedScores(await gameScores('fitness'))});
+    for (const station of ['push-ups','squats','plank']) {
+      let heat = (await db.query('select public.event_ops_fitness_ballot($1,$2) as data',[event,station])).rows[0].data;
+      const changeHeat = async (operation,payload) => {
+        heat=(await db.query('select public.event_ops_change_fitness_heats($1,$2,$3,$4) as data',
+          [event,station,operation,{...payload,revision:heat.revision}])).rows[0].data;
+      };
+      await changeHeat('draw',{teams:[1,2,3,4,5,6,7,8,9,10]});
+      assert.deepEqual(heat.rounds[0].groups,[[1,2,3,4,5],[6,7,8,9,10]]);
+      await assert.rejects(changeHeat('group_winner',{group:0,team:8}),/heat/i);
+      await assert.rejects(changeHeat('final_winner',{team:1}),/both group winners/i);
+      await changeHeat('group_winner',{group:0,team:3});
+      await changeHeat('group_winner',{group:1,team:8});
+      await changeHeat('final_winner',{team:8});
+      assert.equal(heat.rounds[0].champion,8);
+    }
+    assert.equal((await getActivity('jenga')).status,'completed');
+    await assert.rejects(changeGroups('final_winner',{team:2}),/already recorded/i);
+    assert.deepEqual(await points('jenga'),[2,5,2,2,2,2,10,2,2,2]);
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261209152823_tug_win_points.sql',folder),'utf8'));
+    await as(users.lead);
+    await resetGame({game:'tug',expected:expectedScores(await gameScores('tug'))});
+    let tugDraw=await viewBallot();
+    tugDraw=await changeBallot('publish_round',{revision:tugDraw.revision,teams:[1,6,2,7,3,8,4,9,5,10]});
+    tugDraw=await changeBallot('record_winner',{revision:tugDraw.revision,match:0,winner:1});
+    assert.deepEqual(await points('tug'),[5,0,0,0,0,0,0,0,0,0]);
+    tugDraw=await changeBallot('record_winner',{revision:tugDraw.revision,match:0,winner:1});
+    assert.deepEqual(await points('tug'),[5,0,0,0,0,0,0,0,0,0]);
+    tugDraw=await changeBallot('record_winner',{revision:tugDraw.revision,match:0,winner:6});
+    assert.deepEqual(await points('tug'),[0,0,0,0,0,5,0,0,0,0]);
+    await resetGame({game:'tug',expected:expectedScores(await gameScores('tug'))});
+    assert.deepEqual(await gameScores('tug'),[]);
   } finally { await db.close(); }
 });
