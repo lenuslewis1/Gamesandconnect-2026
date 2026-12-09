@@ -71,7 +71,7 @@ function GameForm({ game, data, save }: { game?: Game; data: Snapshot; save: Sav
 
 export function Scoring({ data, save, userId }: { data: Snapshot; save: Save; userId: string }) {
   const reviewer = isLead(data.role) || data.role === 'judge';
-  const allowedGames = data.games.filter(game => (data.event.id !== rootEvent || game.id !== 'jenga') && canSubmitGameScore(data, game, userId));
+  const allowedGames = data.games.filter(game => (data.event.id !== rootEvent || game.id !== 'limbo') && canSubmitGameScore(data, game, userId));
   const [gameId, setGameId] = useState('');
   const resultHint = rootsResultHint(data.event.id,gameId);
   return <>

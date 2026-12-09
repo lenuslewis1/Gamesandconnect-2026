@@ -626,5 +626,24 @@ test('Roots event migration connects the registration roster and enforces event 
       atNine.map(({remaining})=>['approved',remaining,`${remaining} remaining`]));
     assert.equal((await getActivity('jenga')).status,'upcoming');
     await assert.rejects(awardSurvivors(atNine),/already has saved results/i);
+
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261209065157_roots_limbo_survivor_scoring.sql',folder),'utf8'));
+    const awardLimboSurvivors = survivors =>
+      db.query('select public.event_ops_award_limbo_survivors($1,$2)',[event,{survivors}]);
+    const limboAtNine = atNine.map(row=>({...row,remaining:row.team===1 ? 5 : row.team===2 ? 4 : 0}));
+    await as(users.lead);
+    assert.match((await snapshot()).games.find(game=>game.id==='jenga').rules,/rank successful moves/i);
+    await assert.rejects(awardSurvivors(atNine),/does not exist/i);
+    assert.deepEqual(await gameScores('jenga'),awarded);
+    const previousLimboScores = await gameScores('limbo');
+    await assert.rejects(awardLimboSurvivors(limboAtNine),/already has saved results/i);
+    assert.deepEqual(await gameScores('limbo'),previousLimboScores);
+    await resetScores({scope:'game',game:'limbo',expected:expectedScores(previousLimboScores)});
+    await assert.rejects(awardLimboSurvivors(limboAtNine.map(row=>row.team===3 ? {...row,remaining:1} : row)),/fewer than 10/i);
+    await as(users.judge);
+    await awardLimboSurvivors(limboAtNine);
+    assert.deepEqual(await points('limbo'),[5,4,0,0,0,0,0,0,0,0]);
+    assert.deepEqual(await gameScores('jenga'),awarded);
   } finally { await db.close(); }
 });

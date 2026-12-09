@@ -12,13 +12,13 @@ export const rootsGameRules = [
     id: 'jenga',
     name: 'Giant Jenga',
     howToPlay: 'Choose three representatives. Take turns removing a block and stacking it on top. If your team causes the tower to collapse, your team is eliminated.',
-    scoring: 'Scoring begins when fewer than 10 participants remain across all teams. Each team earns 1 point per participant still standing.',
+    scoring: 'Earn 2 points for each successful move.',
   },
   {
     id: 'limbo',
     name: 'Limbo',
     howToPlay: limboPlayRules,
-    scoring: 'Earn 2 points for each successful pass.',
+    scoring: 'Scoring begins when fewer than 10 participants remain across all teams. Each team earns 1 point per participant still standing.',
   },
   {
     id: 'charades',

@@ -46,7 +46,7 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
               {activity.notes && <div><dt>Internal notes</dt><dd>{activity.notes}</dd></div>}
             </dl>
             {resultHint && (running || activity.status === 'completed') && <p className="ecc-muted">{
-              activity.game === 'jenga' ? resultHint : activity.status === 'completed'
+              activity.game === 'limbo' ? resultHint : activity.status === 'completed'
                 ? 'Points are awarded when the required results and tie-breaks are recorded.'
                 : 'Complete the game to award championship points from the score sheet.'}</p>}
             <div className="ecc-actions">
