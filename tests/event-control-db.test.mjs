@@ -605,5 +605,26 @@ test('Roots event migration connects the registration roster and enforces event 
     assert.equal((await fitnessDraw('push-ups')).revision,beforeFitnessDraw.revision+1);
     assert.deepEqual((await fitnessDraw('push-ups')).rounds,[]);
     assert.deepEqual(await viewBallot(),freshDraw);
+
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261209061811_roots_jenga_survivor_scoring.sql',folder),'utf8'));
+    const awardSurvivors = survivors =>
+      db.query('select public.event_ops_award_jenga_survivors($1,$2)',[event,{survivors}]);
+    const atNine = Array.from({length:10},(_,index) => ({team:index+1,remaining:index<3 ? 3 : 0}));
+    await as(users.facilitator);
+    await assert.rejects(awardSurvivors(atNine),/only an event lead or judge/i);
+    await as(users.lead);
+    await assert.rejects(awardSurvivors(atNine),/already has saved results/i);
+    await resetGame({game:'jenga',expected:expectedScores(await gameScores('jenga'))});
+    await assert.rejects(awardSurvivors(atNine.slice(0,-1)),/every team/i);
+    await assert.rejects(awardSurvivors(atNine.map(row=>row.team===4 ? {...row,remaining:1} : row)),/fewer than 10/i);
+    assert.deepEqual(await gameScores('jenga'),[]);
+    await as(users.judge);
+    await awardSurvivors(atNine);
+    const awarded = await gameScores('jenga');
+    assert.deepEqual(awarded.map(score=>[score.status,score.points,score.raw]),
+      atNine.map(({remaining})=>['approved',remaining,`${remaining} remaining`]));
+    assert.equal((await getActivity('jenga')).status,'upcoming');
+    await assert.rejects(awardSurvivors(atNine),/already has saved results/i);
   } finally { await db.close(); }
 });

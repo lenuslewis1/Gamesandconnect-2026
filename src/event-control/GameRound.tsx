@@ -150,11 +150,21 @@ function RoundClock({ seconds, label, detail, onRecordElapsed, children }: {
   </div>;
 }
 
-function JengaRound({ review }: { review: ReviewResult }) {
+export function JengaTurnTimer() {
+  const [open, setOpen] = useState(false);
+  return <Panel title="Jenga turn timer">
+    <details onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>Open turn timer</summary>
+      {open && <JengaRound />}
+    </details>
+  </Panel>;
+}
+
+function JengaRound({ review }: { review?: ReviewResult }) {
   const [tower, setTower] = useState('1');
   const [moves, setMoves] = useState(0);
   const [turn, nextTurn] = useState(1);
-  const finish = () => review(`${moves} ${moves === 1 ? 'move' : 'moves'}`);
+  const finish = () => review?.(`${moves} ${moves === 1 ? 'move' : 'moves'}`);
   return <>
     <Field label="Tower"><select value={tower} onChange={event => setTower(event.target.value)}>
       <option value="1">Tower 1</option><option value="2">Tower 2</option>
@@ -166,8 +176,10 @@ function JengaRound({ review }: { review: ReviewResult }) {
     </RoundClock>
     <div className="ecc-actions">
       <button type="button" onClick={() => setMoves(Math.max(0,moves-1))} disabled={!moves}>Undo move</button>
-      <button type="button" onClick={finish}>Tower collapsed</button>
-      <button type="button" onClick={finish}>Review result</button>
+      {review && <>
+        <button type="button" onClick={finish}>Tower collapsed</button>
+        <button type="button" onClick={finish}>Review result</button>
+      </>}
     </div>
   </>;
 }

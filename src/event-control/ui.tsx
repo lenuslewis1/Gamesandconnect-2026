@@ -39,13 +39,13 @@ export function TeamName({ team }: { team?: Team }) {
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="ecc-field"><span>{label}</span>{children}</label>;
 }
-export function Form({ children, onSave, label = 'Save', reset = false }: {
-  children: ReactNode; onSave: (data: Record<string, string>) => Promise<boolean>; label?: string; reset?: boolean;
+export function Form({ children, onSave, label = 'Save', reset = false, disabled = false }: {
+  children: ReactNode; onSave: (data: Record<string, string>) => Promise<boolean>; label?: string; reset?: boolean; disabled?: boolean;
 }) {
   const [pending, setPending] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || disabled) return;
     const form = event.currentTarget;
     const data = Object.fromEntries(Array.from(new FormData(form), ([key, value]) => [key, String(value)]));
     setPending(true);
@@ -53,7 +53,7 @@ export function Form({ children, onSave, label = 'Save', reset = false }: {
     finally { setPending(false); }
   }
   return <form className="ecc-form" onSubmit={submit}>
-    <fieldset disabled={pending}>{children}<div><button className="ecc-primary">{pending ? 'Saving…' : label}</button></div></fieldset>
+    <fieldset disabled={pending}>{children}<div><button className="ecc-primary" disabled={disabled}>{pending ? 'Saving…' : label}</button></div></fieldset>
   </form>;
 }
 export function TextField({ label, name, value, required, maxLength = 150 }: {

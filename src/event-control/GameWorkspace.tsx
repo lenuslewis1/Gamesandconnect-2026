@@ -7,9 +7,10 @@ import { FitnessWorkspace } from './FitnessWorkspace';
 import { FixtureBallot } from './FixtureBallot';
 import { canSubmitGameScore, GameManagement } from './Games';
 import { GameRuleCopy } from './GameRuleCopy';
-import { GameRound } from './GameRound';
+import { GameRound, JengaTurnTimer } from './GameRound';
 import { GameTeamDraw } from './GameTeamDraw';
 import { GameProjection, useGameStage } from './GameProjection';
+import { JengaScoring } from './JengaScoring';
 import { LimboWorkspace } from './LimboWorkspace';
 import { OperationsList } from './Operations';
 import { controlPath, isLead, programme, rootEvent, statusLabels, type Game, type Save, type Snapshot } from './model';
@@ -40,6 +41,7 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   const slot = game && (active?.game === game.id ? active : data.activities.find(item => item.game === game.id));
   const lead = isLead(data.role);
   const fitnessKnockout = data.event.id === rootEvent && game?.id === 'fitness';
+  const jengaSurvivorScoring = data.event.id === rootEvent && game?.id === 'jenga';
   const canPublish = lead || data.role === 'technical';
   const canComplete = slot?.status === 'in_progress' || slot?.status === 'paused';
   const canStart = slot && !active && ['upcoming','preparing','ready'].includes(slot.status);
@@ -107,7 +109,9 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
         {game.id === 'limbo' && (data.event.id === rootEvent
           ? <LimboWorkspace data={data} game={game} status={slot?.status} save={save} userId={userId} />
           : <GameRound data={data} game={game} save={save} userId={userId} />)}
-        {['jenga','tug'].includes(game.id) && <GameRound data={data} game={game} save={save} userId={userId} />}
+        {['jenga','tug'].includes(game.id) && !jengaSurvivorScoring && <GameRound data={data} game={game} save={save} userId={userId} />}
+        {jengaSurvivorScoring && <JengaTurnTimer />}
+        {jengaSurvivorScoring && (lead || data.role === 'judge') && <JengaScoring data={data} game={game} save={save} />}
         {fitnessKnockout && <FitnessWorkspace data={data} />}
         {!fitnessKnockout && !['chants','jenga','limbo','tug'].includes(game.id) && <GameTeamDraw data={data} game={game} save={save} userId={userId} />}
         <Panel title="Team results" actions={<div className="ecc-actions">
@@ -120,7 +124,7 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
           <Link className="ecc-button" to={`${base}/programme`}>Programme &amp; Timers</Link>
         </div>}>
           {slot && <p className="ecc-muted">{statusLabels[slot.status]}{(lead || data.role === 'judge') && ` · ${recordedCount} of ${data.teams.length} team results recorded`}</p>}
-          {data.event.id === rootEvent && slot && !['completed','skipped'].includes(slot.status) && data.teams.length > 0 &&
+          {data.event.id === rootEvent && !jengaSurvivorScoring && slot && !['completed','skipped'].includes(slot.status) && data.teams.length > 0 &&
             <p className="ecc-muted">The game completes when every team’s score is recorded.</p>}
           {data.teams.length ? <ul className="ecc-roster ecc-game-results">{data.teams.map(team => {
             const score = scores.find(item => item.team === team.number);
