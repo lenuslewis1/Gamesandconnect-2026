@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RotateCcw } from 'lucide-react';
 import { ChantsWorkspace, clearChantsSession } from './ChantsWorkspace';
+import { useConfirm } from './ConfirmDialog';
 import { FitnessWorkspace } from './FitnessWorkspace';
 import { FixtureBallot } from './FixtureBallot';
 import { canSubmitGameScore, GameManagement } from './Games';
@@ -23,7 +24,10 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   data: Snapshot; save: Save; userId: string; onSelect: () => void; refresh: () => Promise<unknown>;
 }) {
   const [search, setSearch] = useSearchParams();
+  const confirm = useConfirm();
   const [roundVersion, setRoundVersion] = useState(0);
+  const [resetVersion, setResetVersion] = useState(0);
+  const [resetting, setResetting] = useState(false);
   const gameOrder = [...new Set(data.activities.flatMap(slot => slot.game ? [slot.game] : []))];
   const position = new Map(gameOrder.map((id,index) => [id,index]));
   const order = (id: string) => position.get(id) ?? gameOrder.length;
@@ -41,9 +45,27 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   const canStart = slot && !active && ['upcoming','preparing','ready'].includes(slot.status);
   const recordedCount = scores.filter(score => score.status === 'submitted' || score.status === 'approved').length;
 
+  async function resetGame(game: Game) {
+    const expected = scores.map(({game,team,updated_at}) => ({game,team,updated_at}));
+    if (!await confirm({
+      title: `Reset saved records for ${game.name}?`,
+      description: 'This clears saved matchups, winners and scores for this game and returns it to Upcoming. It keeps team setup and nominees.',
+      action: 'Reset game records',
+      destructive: true,
+    })) return;
+    setResetting(true);
+    try {
+      if (!await save('reset_game',{game:game.id,expected})) return;
+      if (game.id === 'chants') clearChantsSession(data.event.id);
+      setResetVersion(version => version+1);
+    } finally {
+      setResetting(false);
+    }
+  }
+
   return <>
     {games.length > 0 && <div className="ecc-game-tabs" role="group" aria-label="Choose a game">
-      {games.map(item => <button key={item.id} type="button" aria-label={item.name} title={item.name}
+      {games.map(item => <button key={item.id} type="button" aria-label={item.name} title={item.name} disabled={resetting}
         aria-pressed={item.id === game?.id} aria-controls={game?.id === item.id ? 'ecc-selected-game' : undefined}
         onClick={() => {
           if (item.id === game?.id) return;
@@ -55,19 +77,22 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
         {Object.hasOwn(gameTabLabels,item.id) ? gameTabLabels[item.id] : item.name}
       </button>)}
     </div>}
-    {game && <GameProjection key={`${game.id}:${slot?.id ?? ''}`} eventId={data.event.id} activityId={slot?.id}
+    {game && <GameProjection key={`${game.id}:${slot?.id ?? ''}:${resetVersion}`} eventId={data.event.id} activityId={slot?.id}
       canPublish={canPublish}
       rules={rules ? `${rules.howToPlay}\n\nScoring: ${rules.scoring}` : game.rules || game.description}>
       {publish => <>
       <div className="ecc-actions">
         {publish}
-        <button type="button" onClick={() => {
+        <button type="button" disabled={resetting} onClick={() => {
           onSelect();
           if (game.id === 'chants') clearChantsSession(data.event.id);
           setRoundVersion(version => version+1);
           void refresh();
         }} aria-describedby="ecc-restart-note"><RotateCcw size={17} aria-hidden="true" /> Restart game</button>
         <small id="ecc-restart-note" className="ecc-muted">Clears the current round and reloads saved results.</small>
+        {lead && <button type="button" disabled={resetting} onClick={() => void resetGame(game)}>
+          {resetting ? 'Resetting game…' : 'Reset game records'}
+        </button>}
       </div>
       <GameRulesStep key={`${game.id}:${roundVersion}`} game={game} rules={rules}>
         {lead && slot && canStart && <div className="ecc-actions"><button type="button" className="ecc-primary"

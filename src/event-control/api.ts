@@ -29,7 +29,7 @@ export function useEventData(event: string, user: string | undefined) {
 
 export async function saveEvent(event: string, operation: string, payload: Record<string, unknown>) {
   const params = { event_key: event, payload };
-  const { error } = operation === 'record_score_points' || operation === 'reset_scores'
+  const { error } = operation === 'record_score_points' || operation === 'reset_scores' || operation === 'reset_game'
     ? await supabase.rpc(`event_ops_${operation}`, params)
     : await supabase.rpc('event_ops_save', { ...params, operation });
   if (error) throw error;

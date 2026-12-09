@@ -551,5 +551,43 @@ test('Roots event migration connects the registration roster and enforces event 
     await submit('jenga',4,'2 moves');
     await resetScores({scope:'score',game:'jenga',team:4,expected:expectedScores((await gameScores('jenga')).filter(score=>score.team===4))});
     assert.deepEqual(await gameScores('jenga'),jenga);
+
+    await db.exec('reset role');
+    for (const migration of ['20261207123958_event_fixture_ballots.sql',
+      '20261208221617_roots_fitness_knockout.sql','20261209055611_event_game_record_reset.sql']) {
+      await db.exec(await readFile(new URL(migration,folder),'utf8'));
+    }
+    const resetGame = payload => db.query('select public.event_ops_reset_game($1,$2)',[event,payload]);
+    await as(users.lead);
+    await save('activity',{id:second.id,command:'complete'});
+    await activity('tug','start');
+    await submit('tug',1,'1');
+    await save('display',{command:'activity',id:(await getActivity('tug')).id});
+    const openingTugDraw = await changeBallot('publish_round',{revision:0,teams:[1,2,3,4,5,6,7,8,9,10]});
+    const previousTugDraw = await changeBallot('record_winner',{revision:openingTugDraw.revision,match:0,winner:1});
+    const resetTug = {game:'tug',expected:expectedScores(await gameScores('tug'))};
+    await as(users.judge);
+    await assert.rejects(resetGame(resetTug),/only an event lead/i);
+    await as(users.lead);
+    await assert.rejects(resetGame({...resetTug,expected:[]}),/scores changed/i);
+    assert.deepEqual(await viewBallot(),previousTugDraw);
+    await resetGame(resetTug);
+    const resetDraw = await viewBallot();
+    assert.deepEqual(resetDraw,{revision:previousTugDraw.revision+1,rounds:[]});
+    assert.deepEqual(await gameScores('tug'),[]);
+    const resetActivity = await getActivity('tug');
+    assert.deepEqual([resetActivity.status,resetActivity.started_at,resetActivity.deadline],['upcoming',null,null]);
+    assert.equal(await screen(),undefined);
+    assert.deepEqual(await gameScores('jenga'),jenga);
+    await assert.rejects(changeBallot('publish_round',{revision:previousTugDraw.revision,teams:[1,2,3,4,5,6,7,8,9,10]}),/another operator/i);
+    const freshDraw = await changeBallot('publish_round',{revision:resetDraw.revision,teams:[1,2,3,4,5,6,7,8,9,10]});
+    assert.equal(freshDraw.rounds.length,1);
+    assert.ok(freshDraw.rounds[0].every(match => match.winner === null));
+
+    const beforeFitnessDraw = await fitnessChange('push-ups','publish_round',{revision:0,teams:[1,2,3,4,5,6,7,8,9,10]});
+    await resetGame({game:'fitness',expected:expectedScores(await gameScores('fitness'))});
+    assert.equal((await fitnessDraw('push-ups')).revision,beforeFitnessDraw.revision+1);
+    assert.deepEqual((await fitnessDraw('push-ups')).rounds,[]);
+    assert.deepEqual(await viewBallot(),freshDraw);
   } finally { await db.close(); }
 });

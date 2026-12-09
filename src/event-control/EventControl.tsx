@@ -205,7 +205,7 @@ function EventPicker({ userId, eventKey }: { userId: string; eventKey: string })
 const saveMessages: Record<string,string> = {
   check_in: 'Participant checked in.', undo_check_in: 'Check-in reversed.', walk_in: 'Walk-in registered and checked in.',
   allocate: 'Team assignments published.', submit_score: 'Result saved.', review_score: 'Score decision saved.', record_score_points: 'Championship points saved.',
-  display: 'Audience display updated.', create_event: 'Event created.', reset_scores: 'Scores reset.',
+  display: 'Audience display updated.', create_event: 'Event created.', reset_scores: 'Scores reset.', reset_game: 'Game reset. You can start a fresh round.',
 };
 function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: string; view?: string; refresh: () => Promise<unknown> }) {
   const location = useLocation();
