@@ -1,14 +1,17 @@
+import { useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/components/AuthProvider';
 import { useDisplay, useEventData } from './api';
+import { FullscreenButton } from './FullscreenButton';
 import { controlPath, displayPath, rootEvent } from './model';
 import { canViewSeating, SeatingBoard, seatingMembers } from './SeatingBoard';
 import { EventBrand } from './ui';
 import './event-control.css';
 
 export default function SeatingDisplay() {
+  const screen = useRef<HTMLElement>(null);
   const { eventKey = rootEvent } = useParams();
   const [search, setSearch] = useSearchParams();
   const { user, loading } = useAuth();
@@ -27,11 +30,12 @@ export default function SeatingDisplay() {
     setSearch({table:String(number)},{replace:true});
   }
 
-  return <main className="ecc ecc-seating">
+  return <main className="ecc ecc-seating ecc-projection" ref={screen}>
     <Helmet><title>Team seating | Games &amp; Connect</title><meta name="robots" content="noindex, nofollow" /></Helmet>
     <header className="ecc-seating-header">
       <EventBrand />
       {allowed && <span>{data.event.name}</span>}
+      <FullscreenButton target={screen} name="Seating display" projection />
     </header>
     {table ? <>
       <SeatingBoard table={table} members={members} />
