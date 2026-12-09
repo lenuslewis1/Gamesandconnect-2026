@@ -82,30 +82,37 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
   </>;
 }
 
-function TeamSetup({ activity, active, data, save }: { activity: Activity; active?: Activity; data: Snapshot; save: Save }) {
+export function TeamSetup({ activity, active, data, save }: { activity: Activity; active?: Activity; data: Snapshot; save: Save }) {
   const now = useNow();
   const [busy, setBusy] = useState(false);
   const lead = isLead(data.role);
   const canPublish = lead || data.role === 'technical';
   const awaiting = ['upcoming','preparing','ready'].includes(activity.status);
   const running = activity.status === 'in_progress' || activity.status === 'paused';
-  const seconds = awaiting ? Math.round((Date.parse(activity.scheduled_end)-Date.parse(activity.scheduled_start))/1000) : remaining(activity,now);
+  const finished = activity.status === 'completed' || activity.status === 'skipped';
+  const seconds = running ? remaining(activity,now) : Math.round((Date.parse(activity.scheduled_end)-Date.parse(activity.scheduled_start))/1000);
   const onDisplay = data.display?.mode === 'activity' && data.display.activity?.id === activity.id;
   const action = (command: string) => save('activity',{id:activity.id,command});
   const publish = () => save('display',{id:activity.id,command:'activity'});
 
   async function start() {
     setBusy(true);
-    try { if (await action('start') && !onDisplay) await publish(); }
+    try {
+      if (finished) await save('restart_team_setup',{});
+      else if (await action('start') && !onDisplay) await publish();
+    }
     finally { setBusy(false); }
   }
 
   return <Panel title="Team Setup" fullscreen actions={<span className="ecc-pill">{statusLabels[activity.status]}</span>}>
     <p>All teams prepare together before the games. {teamSetupInstructions}</p>
-    {(awaiting || running) && <strong className="ecc-timer ecc-team-setup-timer" role="timer" aria-label="Team setup time remaining">{duration(seconds)}</strong>}
+    <strong className="ecc-timer ecc-team-setup-timer" role="timer" aria-label="Team setup time remaining">{duration(seconds)}</strong>
     {running && seconds === 0 && <p role="status">Team setup time is up.</p>}
+    {lead && active && active.id !== activity.id && <p className="ecc-muted">Complete {active.title} before starting Team Setup.</p>}
     <div className="ecc-actions">
-      {lead && awaiting && <button type="button" className="ecc-primary" disabled={busy || !!active} onClick={() => void start()}>Start five-minute timer</button>}
+      {lead && (awaiting || finished) && <button type="button" className="ecc-primary" disabled={busy || !!active} onClick={() => void start()}>
+        {finished ? 'Restart five-minute timer' : 'Start five-minute timer'}
+      </button>}
       {canPublish && running && <button type="button" disabled={busy} onClick={() => void action(activity.status === 'paused' ? 'resume' : 'pause')}>{activity.status === 'paused' ? 'Resume timer' : 'Pause timer'}</button>}
       {lead && running && <button type="button" disabled={busy} onClick={() => void action('complete')}>Complete setup</button>}
       {canPublish && <button type="button" disabled={busy} onClick={() => void publish()}>Publish setup to display</button>}

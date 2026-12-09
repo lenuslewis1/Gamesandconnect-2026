@@ -290,6 +290,7 @@
 .ecc-score-editor header { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .ecc-game-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(.35rem,1.5vw,.9rem); }
 .ecc .ecc-game-tabs button { min-width:0; min-height:clamp(5rem,10vw,8rem); padding:.5rem clamp(.25rem,1vw,1rem); font-size:clamp(.75rem,1.5vw,1.2rem); font-weight:650; overflow-wrap:anywhere; }
+.ecc .ecc-game-tabs .ecc-team-setup-tab { grid-column:1/-1; min-height:3rem; }
 .ecc .ecc-game-tabs button[aria-pressed=true] { background:var(--ecc-lime); color:var(--ecc-forest); border-color:var(--ecc-lime); font-weight:650; }
 .ecc-game-fixtures > summary { margin-bottom:.6rem; }
 .ecc-game-stage { display:grid; gap:.85rem; padding:clamp(1rem,3vw,1.85rem); border-radius:.75rem; background:var(--ecc-forest); color:var(--ecc-white); }

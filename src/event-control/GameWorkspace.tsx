@@ -13,7 +13,8 @@ import { GameProjection, useGameStage } from './GameProjection';
 import { LimboWorkspace } from './LimboWorkspace';
 import { JengaGroups } from './JengaGroups';
 import { OperationsList } from './Operations';
-import { controlPath, isLead, programme, rootEvent, statusLabels, type Game, type Save, type Snapshot } from './model';
+import { TeamSetup } from './Programme';
+import { controlPath, isLead, programme, rootEvent, rootsTeamSetupId, statusLabels, type Game, type Save, type Snapshot } from './model';
 import { rootsGameRules } from './rootsGameRules';
 import { Panel, TeamName } from './ui';
 
@@ -33,7 +34,9 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   const position = new Map(gameOrder.map((id,index) => [id,index]));
   const order = (id: string) => position.get(id) ?? gameOrder.length;
   const games = [...data.games].sort((a,b) => order(a.id) - order(b.id) || a.name.localeCompare(b.name));
-  const game = games.find(item => item.id === search.get('game'));
+  const setup = data.event.id === rootEvent ? data.activities.find(activity => activity.id === rootsTeamSetupId) : undefined;
+  const showSetup = Boolean(setup && search.get('activity') === 'team-setup');
+  const game = showSetup ? undefined : games.find(item => item.id === search.get('game'));
   const rules = data.event.id === rootEvent ? rootsGameRules.find(item => item.id === game?.id) : undefined;
   const scores = data.scores.filter(score => score.game === game?.id);
   const base = `${controlPath}/${data.event.id}`;
@@ -46,6 +49,15 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   const canComplete = slot?.status === 'in_progress' || slot?.status === 'paused';
   const canStart = slot && !active && ['upcoming','preparing','ready'].includes(slot.status);
   const recordedCount = scores.filter(score => score.status === 'submitted' || score.status === 'approved').length;
+
+  function selectTab(kind: 'activity' | 'game', id: string) {
+    if (search.get(kind) === id && (kind === 'activity' ? showSetup : !showSetup)) return;
+    const selection = new URLSearchParams(search);
+    selection.delete(kind === 'game' ? 'activity' : 'game');
+    selection.set(kind,id);
+    onSelect();
+    setSearch(selection);
+  }
 
   async function resetGame(game: Game) {
     const expected = scores.map(({game,team,updated_at}) => ({game,team,updated_at}));
@@ -66,18 +78,21 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   }
 
   return <>
-    {games.length > 0 && <div className="ecc-game-tabs" role="group" aria-label="Choose a game">
+    {(setup || games.length > 0) && <div className="ecc-game-tabs" role="group" aria-label={setup ? 'Choose team setup or a game' : 'Choose a game'}>
+      {setup && <button type="button" className="ecc-team-setup-tab" disabled={resetting}
+        aria-pressed={showSetup} aria-controls={showSetup ? 'ecc-selected-team-setup' : undefined}
+        onClick={() => selectTab('activity','team-setup')}>Team Allocation · 5 min</button>}
       {games.map(item => <button key={item.id} type="button" aria-label={item.name} title={item.name} disabled={resetting}
         aria-pressed={item.id === game?.id} aria-controls={game?.id === item.id ? 'ecc-selected-game' : undefined}
-        onClick={() => {
-          if (item.id === game?.id) return;
-          const selection = new URLSearchParams(search);
-          selection.set('game',item.id);
-          onSelect();
-          setSearch(selection);
-        }}>
+        onClick={() => selectTab('game',item.id)}>
         {Object.hasOwn(gameTabLabels,item.id) ? gameTabLabels[item.id] : item.name}
       </button>)}
+    </div>}
+    {setup && showSetup && <div id="ecc-selected-team-setup" className="ecc-sections">
+      <TeamSetup activity={setup} active={active} data={data} save={save} />
+      {(lead || data.role === 'facilitator') && <div className="ecc-actions">
+        <Link className="ecc-button" to={`${base}/teams`}>Manage team allocation</Link>
+      </div>}
     </div>}
     {game && <GameProjection key={`${game.id}:${slot?.id ?? ''}:${resetVersion}`} eventId={data.event.id} activityId={slot?.id}
       canPublish={canPublish}
@@ -142,7 +157,7 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
       </GameRulesStep>
       </>}
     </GameProjection>}
-    {!game && lead && <GameManagement data={data} save={save} userId={userId} />}
+    {!game && !showSetup && lead && <GameManagement data={data} save={save} userId={userId} />}
     {!games.length && !lead && <p className="ecc-muted">No games are scheduled for this event.</p>}
   </>;
 }
