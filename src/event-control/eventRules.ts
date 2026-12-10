@@ -1,0 +1,18 @@
+export const eventRules = [
+  {id:'general',title:'General scoring',participation:'For all games, where applicable',
+    lines:['First place · 10 points','Second place · 7 points','Third place · 4 points','Participation · 1 point']},
+  {id:'jenga',title:'Jenga',participation:'1 participant per team',
+    lines:['First round · Winners earn 5 points','Final round · Winner earns 5 points','Participation · 1 point each']},
+  {id:'limbo',title:'Limbo',participation:'2 participants per game',
+    lines:['Each participant earns 1 point for each level completed successfully.']},
+  {id:'charades',title:'Charades',participation:'Whole team',
+    lines:['Teams are ranked by the number of questions they get right.','The points tally is used at the end.']},
+  {id:'kahoot',title:'Kahoot',participation:'Whole team · 20 questions',
+    lines:['Teams are ranked by the number of questions they get right.','The points tally is used at the end.']},
+  {id:'fitness',title:'Fitness',participation:'2 participants per team',
+    lines:['Teams are ranked by the number of valid push-ups completed.','The points tally is used at the end.']},
+  {id:'tug',title:'Tug of War',participation:'5 participants per team',
+    lines:['Winners earn 10 points.']},
+  {id:'reaction',title:'Reaction Game',participation:'2 participants per team',
+    lines:['The last participants standing earn 10 points.']},
+] as const;

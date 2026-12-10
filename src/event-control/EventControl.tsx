@@ -10,6 +10,7 @@ import { saveEvent, useEventData } from './api';
 import { ConfirmProvider } from './ConfirmDialog';
 import { Leaderboard, Scoring } from './Games';
 import { GameWorkspace } from './GameWorkspace';
+import { RulesTab } from './RulesTab';
 import { liveRootsPreview, RegistrationCountSource } from './LiveRegistrationCount';
 import { Dashboard, Facilitators, OperationsList, Reports, Settings } from './Operations';
 import { Participants, Teams } from './Participants';
@@ -24,6 +25,7 @@ const modules = [
   { key: 'check-in', name: 'Check-In', icon: UserCheck, group: 'People' },
   { key: 'teams', name: 'Teams', icon: ShieldCheck, group: 'People' },
   { key: 'games', name: 'Games', icon: Gamepad2, group: 'Competition' },
+  { key: 'rules', name: 'Rules & Scoring', icon: CheckSquare, group: 'Competition' },
   { key: 'scoring', name: 'Live Scoring', icon: BarChart3, group: 'Competition' },
   { key: 'leaderboard', name: 'Leaderboard', icon: Trophy, group: 'Competition' },
   { key: 'programme', name: 'Programme & Timers', icon: CalendarDays, group: 'Event operations' },
@@ -35,9 +37,9 @@ const modules = [
   { key: 'settings', name: 'Settings', icon: Settings2, group: 'Administration' },
 ];
 const access: Partial<Record<Role, string[]>> = {
-  facilitator: ['dashboard','teams','games','scoring','leaderboard','programme','facilitators','equipment','display'],
-  judge: ['dashboard','games','scoring','leaderboard','programme','awards','display'],
-  technical: ['dashboard','games','leaderboard','programme','facilitators','equipment','display'],
+  facilitator: ['dashboard','teams','games','rules','scoring','leaderboard','programme','facilitators','equipment','display'],
+  judge: ['dashboard','games','rules','scoring','leaderboard','programme','awards','display'],
+  technical: ['dashboard','games','rules','leaderboard','programme','facilitators','equipment','display'],
   check_in: ['check-in','participants','teams'],
 };
 const groups = [...new Set(modules.map(module => module.group))];
@@ -203,6 +205,7 @@ function EventPicker({ userId, eventKey }: { userId: string; eventKey: string })
 }
 
 const saveMessages: Record<string,string> = {
+  publish_rules: 'Rules published to the audience display.',
   publish_seating: 'Team published to the display.',
   restart_team_setup: 'Team Setup timer restarted.',
   check_in: 'Participant checked in.', undo_check_in: 'Check-in reversed.', walk_in: 'Walk-in registered and checked in.',
@@ -221,7 +224,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
   const pending = useRef(false);
   const checkInEnabled = usesCheckIn(data.event.id);
   const canOpenCheckIn = isLead(data.role) && checkInEnabled;
-  const allowed = modules.filter(module => (checkInEnabled || module.key !== 'check-in')
+  const allowed = modules.filter(module => (data.event.id === rootEvent || module.key !== 'rules') && (checkInEnabled || module.key !== 'check-in')
     && (isLead(data.role) || access[data.role]?.includes(module.key)));
   const module = allowed.find(item => item.key === view) ?? allowed[0];
   const { event } = data;
@@ -299,6 +302,7 @@ function Workspace({ data, userId, view, refresh }: { data: Snapshot; userId: st
           {module.key === 'check-in' && <Participants data={data} save={save} checkIn />}
           {module.key === 'teams' && <Teams data={data} save={save} />}
           {module.key === 'games' && <GameWorkspace data={data} save={save} userId={userId} refresh={refresh} onSelect={() => setNotice(null)} />}
+          {module.key === 'rules' && <RulesTab data={data} save={save} />}
           {module.key === 'scoring' && <Scoring data={data} save={save} userId={userId} />}
           {module.key === 'leaderboard' && <Leaderboard data={data} save={save} />}
           {module.key === 'programme' && <Programme data={data} save={save} />}

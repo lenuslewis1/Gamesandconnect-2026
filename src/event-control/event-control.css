@@ -191,6 +191,13 @@
   .ecc-audience-exercise-photo { max-height:44dvh; }
 }
 .ecc-audience footer { text-align:center; color:#c4d5c9; }
+.ecc-rules-copy { font-size:1.2rem; }
+.ecc-rules-copy ul { margin-top:1rem; padding-left:1.4rem; }
+.ecc-rules-copy li { margin-block:.65rem; }
+.ecc-audience-rules { width:min(100%,75rem); margin:auto; }
+.ecc-audience-rules h1 { font-size:clamp(2.5rem,6vw,6.5rem); margin-bottom:1rem; }
+.ecc-audience-rules .ecc-rules-copy ul { list-style:none; padding:0; }
+.ecc-audience-rules .ecc-rules-copy li { display:block; text-align:center; font-size:clamp(1.3rem,3vw,3rem); padding:.5rem; border:0; }
 @media (max-width:950px) {
   .ecc-shell,.ecc-shell.ecc-collapsed { display:block; }
   .ecc-sidebar { position:fixed; bottom:0; left:0; width:min(285px,82vw); z-index:10; visibility:hidden; transform:translateX(-100%); transition:transform .18s ease,visibility .18s; }

@@ -764,5 +764,17 @@ test('Roots event migration connects the registration roster and enforces event 
     await as(users.lead);
     await save('display',{command:'announcement',message:'Please take your seats'});
     assert.equal((await screen()).mode,'announcement');
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261209175730_event_rules_projection.sql',folder),'utf8'));
+    const publishRules = rule => db.query('select public.event_ops_publish_rules($1,$2)',[event,{rule}]);
+    await as(users.judge);
+    await assert.rejects(publishRules('general'),/event lead or technical/i);
+    await as(users.lead);
+    await assert.rejects(publishRules('unknown'),/select the event rules/i);
+    await publishRules('general');
+    await as(null);
+    assert.equal((await screen()).mode,'rules');
+    assert.equal((await screen()).rules,'general');
+    await assert.rejects(publishRules('jenga'),/permission denied/i);
   } finally { await db.close(); }
 });
