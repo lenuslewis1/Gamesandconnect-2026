@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { GameForm } from './Games';
 import { eventRules } from './eventRules';
-import { displayPath, isLead, type Save, type Snapshot } from './model';
+import { controlPath, gameView, rootEvent, displayPath, isLead, type Save, type Snapshot } from './model';
 import { Panel } from './ui';
 
 export function RulesContent({ rule }: { rule: typeof eventRules[number] }) {
@@ -11,6 +13,23 @@ export function RulesContent({ rule }: { rule: typeof eventRules[number] }) {
 }
 
 export function RulesTab({data,save}:{data:Snapshot;save:Save}) {
+  if (data.event.id === rootEvent) return <RootsRules data={data} save={save}/>;
+  const order = [...new Set([...data.activities.map(a=>a.game),...data.games.map(g=>g.id)])];
+  return <>
+    <Panel title="Rules & scoring"><p>Review the games in programme order. Enter points in the score sheet or submit results for review. Each team can earn up to {data.event.points_cap} points across all games.</p></Panel>
+    {order.map(id=>{
+      const game = data.games.find(g=>g.id===id);
+      if (!game) return null;
+      return <Panel key={game.id} title={game.name} actions={<Link className="ecc-button" to={controlPath+'/'+data.event.id+'/'+gameView(game.id)}>Open game</Link>}>
+        <p className="ecc-preline">{game.rules || game.description || 'Add rules and scoring details before the round.'}</p>
+        {game.equipment && <p className="ecc-muted">Equipment · {game.equipment}</p>}
+        {isLead(data.role) && <details className="ecc-add"><summary>Edit game brief</summary><GameForm data={data} save={save} game={game}/></details>}
+      </Panel>;
+    })}
+  </>;
+}
+
+function RootsRules({data,save}:{data:Snapshot;save:Save}) {
   const [selected,setSelected]=useState<string>('general');
   const [publishing,setPublishing]=useState(false);
   const rule=eventRules.find(item=>item.id===selected)!;

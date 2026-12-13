@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, CirclePlay, Clock3 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Play, MonitorUp, Clock3 } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useNow } from './api';
 import { useConfirm } from './ConfirmDialog';
 import { FullscreenButton } from './FullscreenButton';
@@ -9,19 +9,25 @@ import { Empty, Field, Form, NoteField, Panel, TextField } from './ui';
 
 export function Programme({ data, save }: { data: Snapshot; save: Save }) {
   const navigate = useNavigate();
+  const [search] = useSearchParams();
+  const selectedActivity = search.get('activity');
+  const selectedRow = useRef<HTMLDetailsElement>(null);
+  useEffect(()=>{
+    if (!selectedRow.current) return;
+    selectedRow.current.open = true;
+    selectedRow.current.scrollIntoView({block:'center'});
+  },[selectedActivity]);
   const confirm = useConfirm();
   const lead = isLead(data.role);
   const technical = data.role === 'technical';
-  const { active, next } = programme(data.activities);
+  const { active } = programme(data.activities);
   const setup = data.event.id === rootEvent ? data.activities.find(activity => activity.id === rootsTeamSetupId) : undefined;
   const [first, ...rest] = data.activities;
   const reviewRules = (gameId: string) => navigate(`${controlPath}/${data.event.id}/${gameView(gameId)}`);
   return <>
-    <LiveControl data={data} />
+    <LiveControl data={data} save={save} />
     {setup && <TeamSetup activity={setup} active={active} data={data} save={save} />}
-    <Panel title="Run of show" fullscreen actions={lead && <button className="ecc-primary" disabled={!!active || !next}
-      onClick={() => next?.game ? reviewRules(next.game) : void save('activity',{command:'next'})}>
-      <CirclePlay size={17} /> {next?.game ? 'Review next game’s rules' : 'Start next'}</button>}>
+    <Panel title="Run of show" fullscreen>
       <p className="ecc-muted">All scheduled times use {data.event.time_zone}.</p>
       {first ? <ol className="ecc-schedule">{[first, ...rest].map(activity => {
         const scheduled = activity.scheduled_start === activity.scheduled_end
@@ -32,7 +38,7 @@ export function Programme({ data, save }: { data: Snapshot; save: Save }) {
         const resultHint = activity.game && rootsResultHint(data.event.id,activity.game);
         const action = (command: string) => void save('activity', { id: activity.id, command });
         const name = data.staff.find(member => member.user_id === activity.facilitator)?.name;
-        return <li key={activity.id} data-active={running}><details>
+        return <li key={activity.id} data-active={running}><details ref={selectedActivity===activity.id ? selectedRow : undefined}>
           <summary><time>{scheduled}</time><strong>{activity.title}</strong>
             <span className={'ecc-pill' + (running ? ' ecc-pill-green' : '')}>{statusLabels[activity.status]}</span></summary>
           <div className="ecc-inset">
@@ -127,8 +133,8 @@ function ActivityForm({ activity, data, save }: { activity?: Activity; data: Sna
     onSave={values => save('activity_details', { ...values, id: activity?.id })}>
     <div className="ecc-field-grid">
       <TextField label="Activity title" name="title" value={activity?.title} required />
-      <Field label="Game"><select name="game" defaultValue={activity?.game ?? ''}><option value="">None</option>
-        {data.games.map(game => <option key={game.id} value={game.id}>{game.name}</option>)}</select></Field>
+      {data.event.competition !== false && <Field label="Game"><select name="game" defaultValue={activity?.game ?? ''}><option value="">None</option>
+        {data.games.map(game => <option key={game.id} value={game.id}>{game.name}</option>)}</select></Field>}
       <Field label="Scheduled start"><input name="scheduled_start" type="datetime-local" required defaultValue={timeInput(activity?.scheduled_start ?? data.event.starts_at, data.event.time_zone)} /></Field>
       <Field label="Scheduled end"><input name="scheduled_end" type="datetime-local" required defaultValue={timeInput(activity?.scheduled_end ?? data.event.starts_at, data.event.time_zone)} /></Field>
       <Field label="Facilitator"><StaffSelect staff={data.staff} value={activity?.facilitator} /></Field>
@@ -143,31 +149,69 @@ export function StaffSelect({ staff, value }: { staff: Snapshot['staff']; value?
     {staff.map(member => <option key={member.user_id} value={member.user_id}>{member.name}</option>)}</select>;
 }
 
-export function LiveControl({ data }: { data: Snapshot }) {
+export function LiveControl({ data, save }: { data: Snapshot; save: Save }) {
   const target = useRef<HTMLElement>(null);
   const now = useNow();
   const { active, next, progress } = programme(data.activities);
   const zone = data.event.time_zone;
+  const navigate = useNavigate();
+  const go = (view:string)=>navigate(controlPath+'/'+data.event.id+'/'+view);
+  const lead = isLead(data.role);
+  const technical = data.role==='technical';
+  const canOperate = lead||technical;
+  const canPlan = lead && data.event.id!==rootEvent;
+  const games = data.event.competition && data.games.length>0;
+  const pending = data.scores.filter(s=>s.status==='submitted').length;
+  const finished = progress===100 && !active;
+  const upcoming = !active && !!next;
+  const later = data.activities.find(a=>a!==next && ['ready','preparing','upcoming'].includes(a.status));
+  const following = active ? next : later;
   const startDelay = active?.started_at ? Date.parse(active.started_at) - Date.parse(active.scheduled_start) : 0;
   const nextDelay = next ? now - Date.parse(next.scheduled_start) : 0;
   const minutesLate = Math.floor(Math.max(startDelay, nextDelay) / 60000);
   const closingSeconds = Math.max(0, Math.ceil((Date.parse(data.event.closes_at) - now) / 1000));
   const facilitator = data.staff.find(member => member.user_id === (active?.facilitator ?? next?.facilitator))?.name;
   return <section className="ecc-live ecc-activity-fullscreen" aria-label="Live event control" ref={target}>
-    <div className="ecc-live-top"><h2><Clock3 size={20} /> Live event control</h2><div className="ecc-actions">
-      <span className="ecc-live-state">{active ? statusLabels[active.status] : 'Standing by'}</span>
+    <div className="ecc-live-top"><h2><Clock3 size={17} /> Live event control</h2><div className="ecc-actions">
+      <span className="ecc-live-state">{active ? statusLabels[active.status] : upcoming ? 'Ready to start' : progress===100 ? 'Finished' : 'Planning'}</span>
       <FullscreenButton target={target} name="Live event control" />
     </div></div>
+    <div className="ec-stage">
+      <div className="ec-dial" aria-label={'Programme progress '+progress+'%'}>
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="56" pathLength="120" strokeDasharray="0.55 1.45" strokeWidth="4" stroke="#ffffff56"/>
+          <circle cx="60" cy="60" r="47" stroke="#ffffff24" strokeWidth="6"/>
+          <circle className="ec-arc" cx="60" cy="60" r="47" stroke="var(--ecc-lime)" strokeWidth="6" strokeLinecap="round" pathLength="100" strokeDasharray="100" strokeDashoffset={100-progress} transform="rotate(-90 60 60)"/>
+        </svg>
+        <div><strong>{progress}%</strong><small>Progress</small></div>
+      </div>
     <div className="ecc-live-body">
-      <div><span className="ecc-live-label">Current activity</span><h3>{active?.title ?? 'No active activity'}</h3><p>{facilitator ? 'Facilitator · ' + facilitator : 'Facilitator unassigned'}</p></div>
-      <div><span className="ecc-live-label">Time remaining</span><strong className="ecc-timer">{active ? duration(remaining(active, now)) : '—'}</strong></div>
+      <div><span className="ecc-live-label">{active?'Current activity':upcoming?'Up next':'Event status'}</span>
+        <h3>{active?.title ?? next?.title ?? (progress===100?'Programme complete':'Build your programme')}</h3>
+        {(active||next) && <p>{time((active??next)!.scheduled_start,zone)} – {time((active??next)!.scheduled_end,zone)}{facilitator && ' · '+facilitator}</p>}
+      </div>
+      {active && <div><span className="ecc-live-label">Time remaining</span><strong className="ecc-timer">{duration(remaining(active,now))}</strong></div>}
+    </div>
+      <div className="ecc-actions ecc-run-actions">
+        {!data.activities.length && canPlan && <button className="ecc-primary" onClick={()=>go('plan')}>Choose games &amp; activities</button>}
+        {active?.game && <button className="ecc-primary" onClick={()=>go(gameView(active.game!))}>Open game</button>}
+        {next && !active && (next.game || lead) && <button className="ecc-primary" onClick={()=>next.game?go(gameView(next.game)):void save('activity',{command:'start',id:next.id})}>
+          <Play size={16}/>{next.game?'Review & start game':'Start activity'}</button>}
+        {active && canOperate && <>
+          <button onClick={()=>void save('activity',{id:active.id,command:active.status==='paused'?'resume':'pause'})}>{active.status==='paused'?'Resume':'Pause'}</button>
+          {!active.game && <button onClick={()=>void save('display',{id:active.id,command:'activity'})}>Show on screen</button>}
+          {lead && <button onClick={()=>void save('activity',{id:active.id,command:'complete'})}>Complete activity</button>}
+        </>}
+        {finished && lead && <button className="ecc-primary" onClick={()=>go('reports')}>View reports &amp; exports</button>}
+        {games && data.teams.length>0 && !technical && <button onClick={()=>go('scoring')}>{pending?'Review scores ('+pending+')':'Enter scores'}</button>}
+        {canOperate && <button onClick={()=>go('display')}><MonitorUp size={16}/>Manage display</button>}
+      </div>
     </div>
     <div className="ecc-live-meta">
-      <div><span className="ecc-live-label">Next activity</span><strong>{next?.title ?? 'Programme complete'}</strong></div>
-      <div><span className="ecc-live-label">Scheduled / actual start</span><strong>{active || next ? time((active ?? next)!.scheduled_start, zone) : '—'} / {active?.started_at ? time(active.started_at, zone) : '—'}</strong></div>
-      <div><span className="ecc-live-label">Closing at {time(data.event.closes_at, zone)}</span><strong>{duration(closingSeconds)}</strong></div>
-      <div><span className="ecc-live-label">Programme progress</span><strong>{progress}%</strong>
-        {minutesLate > 0 && <span className="ecc-delay"> · {minutesLate} min behind</span>}</div>
+      <div><span className="ecc-live-label">Following activity</span><strong>{following?.title ?? (active||next?'End of event':'—')}</strong></div>
+      {active?.started_at && <div><span className="ecc-live-label">Started at</span><strong>{time(active.started_at,zone)}</strong></div>}
+      <div><span className="ecc-live-label">Scheduled close</span><strong>{time(data.event.closes_at,zone)}{closingSeconds>0 && closingSeconds<=86400?' · '+duration(closingSeconds)+' left':''}</strong></div>
+      {minutesLate>0 && <div className="ecc-delay">{minutesLate} min behind</div>}
     </div>
   </section>;
 }
@@ -175,37 +219,41 @@ export function LiveControl({ data }: { data: Snapshot }) {
 export function DisplayControl({ data, save }: { data: Snapshot; save: Save }) {
   const confirm = useConfirm();
   const canPublish = isLead(data.role) || data.role === 'technical';
+  const {active,next} = programme(data.activities);
   const seating = data.display?.mode === 'seating' ? data.display.seating : undefined;
-  return <Panel title="Audience display" actions={<div className="ecc-actions">
-    {(isLead(data.role) || data.role === 'facilitator') && <a className="ecc-button"
+  return <div className="ec-display" data-editable={canPublish}>
+    <Panel title="Audience preview" actions={<div className="ecc-actions">
+    {data.event.competition !== false && (isLead(data.role) || data.role === 'facilitator') && <a className="ecc-button"
       href={`${displayPath}/${data.event.id}/seating`} target="_blank" rel="noreferrer">Open seating display ↗</a>}
     <a className="ecc-button ecc-primary" href={displayPath + '/' + data.event.id} target="_blank" rel="noreferrer">Open live display ↗</a>
   </div>}>
+    <div className="ec-projector"><iframe src={displayPath+'/'+data.event.id} title="Audience display preview" tabIndex={-1}/></div>
     <p className="ecc-muted">On screen · {seating ? `Table ${seating.number} · ${seating.name}` :
       data.display && data.display.mode !== 'idle' ? data.display.mode : 'Standing by'}</p>
-    {canPublish && <>
+    </Panel>
+    {canPublish && <Panel title="Display controls">
       <div className="ecc-actions">
-        <button onClick={() => void save('display', { command: 'leaderboard' })}>Publish approved leaderboard</button>
+        {data.event.competition !== false && data.teams.length>0 && data.games.length>0 && <><button onClick={() => void save('display', { command: 'leaderboard' })}>Publish approved leaderboard</button>
         {isLead(data.role) && <button type="button" onClick={async () => {
           if (await confirm({title:'Publish final results?',description:'The audience display will show the current approved scores as final.',action:'Publish final results'})) {
             void save('display', { command: 'final' });
           }
-        }}>Publish final results</button>}
-        <button onClick={() => void save('display', { command: 'clear' })}>Clear display</button>
+        }}>Publish final results</button>}</>}
+        {data.display && <button onClick={() => void save('display', { command: 'clear' })}>Clear display</button>}
       </div>
-      {data.teams.length > 0 && <Form label="Publish team" onSave={values => save('publish_seating',values)}>
+      {data.teams.length > 0 && data.event.competition && <details className="ecc-add"><summary>Show team seating</summary><Form label="Publish team" onSave={values => save('publish_seating',values)}>
         <Field label="Team for the display"><select name="team" required defaultValue={seating?.number ?? ''}>
           <option value="" disabled>Select a team</option>
           {data.teams.map(team => <option key={team.number} value={team.number}>Table {team.number} · {team.name}</option>)}
         </select></Field>
-      </Form>}
-      <Form label="Show activity" onSave={values => save('display', { ...values, command: 'activity' })}>
-        <Field label="Activity for the display"><select name="id" required defaultValue=""><option value="" disabled>Select an activity</option>
+      </Form></details>}
+      {data.activities.length>0 && <Form key={active?.id ?? next?.id} label="Show activity" onSave={values => save('display', { ...values, command: 'activity' })}>
+        <Field label="Activity for the display"><select name="id" required defaultValue={active?.id ?? next?.id ?? ''}><option value="" disabled>Select an activity</option>
           {data.activities.map(activity => <option key={activity.id} value={activity.id}>{activity.title}</option>)}</select></Field>
-      </Form>
+      </Form>}
       <Form label="Publish announcement" reset onSave={values => save('display', { ...values, command: 'announcement' })}>
         <NoteField label="Announcement" name="message" maxLength={300} required />
       </Form>
-    </>}
-  </Panel>;
+    </Panel>}
+  </div>;
 }

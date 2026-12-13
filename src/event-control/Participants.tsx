@@ -5,16 +5,20 @@ import { useConfirm } from './ConfirmDialog';
 import { displayPath, isClerk, isLead, participantExport, previewAllocation, standings, teamFor, time, usesCheckIn, type Person, type RegistrationDetails, type Save, type Snapshot } from './model';
 import { Empty, Field, Form, Panel, TeamName, TextField } from './ui';
 
-const organisations = ['Roots Hospitality International', 'Key Architectural', 'Other / Invited Guest'];
 
 export function Participants({ data, save, checkIn = false }: { data: Snapshot; save: Save; checkIn?: boolean }) {
   const [term, setTerm] = useState('');
-  const [filters, setFilters] = useState({ organisation: '', department: '', team: '', attendance: '', preference: '' });
+  const emptyFilters = {organisation:'',department:'',team:'',attendance:'',preference:''};
+  const [filters,setFilters] = useState(emptyFilters);
+  const [checking,setChecking] = useState('');
+  const search = useRef<HTMLInputElement>(null);
+  const filterCount = Object.values(filters).filter(Boolean).length;
   const [walkIn, setWalkIn] = useState(false);
   const [selected, setSelected] = useState('');
   const currentWalkIn = useRef(crypto.randomUUID());
   const editable = isLead(data.role);
   const checkInEnabled = usesCheckIn(data.event.id);
+  const competition = data.event.competition !== false;
   const writer = checkInEnabled && isClerk(data.role);
   const visible = data.people.filter(person => [person.full_name, person.organisation, person.department].some(value => value.toLowerCase().includes(term.trim().toLowerCase()))
     && (!filters.organisation || person.organisation === filters.organisation) && (!filters.department || person.department === filters.department)
@@ -39,30 +43,35 @@ export function Participants({ data, save, checkIn = false }: { data: Snapshot; 
   ];
   return <>
     <Panel title={checkIn ? 'Find a participant' : 'Participant roster'} actions={<div className="ecc-actions">
-      {editable && <><button onClick={() => participantExport(data.event, visible, data.teams)}><Download size={16} /> CSV</button>
+      {!checkIn && editable && <><button onClick={() => participantExport(data.event, visible, data.teams)}><Download size={16} /> CSV</button>
         <button onClick={() => window.print()}><Printer size={16} /> Print</button></>}
-      {writer && <button className="ecc-primary" aria-expanded={walkIn} onClick={() => setWalkIn(!walkIn)}>Register walk-in</button>}
+      {writer && <button className="ecc-primary" aria-expanded={walkIn} onClick={() => setWalkIn(!walkIn)}>{walkIn?'Cancel':checkIn ? 'Register walk-in' : 'Add guest'}</button>}
     </div>}>
-      <label className="ecc-search"><Search size={19} /><input aria-label="Search participants" placeholder="Search name, organisation or department" value={term} onChange={event => setTerm(event.target.value)} /></label>
-      {!checkIn && <div className="ecc-filters">{filterOptions.map(([key, label, options]) => <Field key={key} label={label}>
+      <label className="ecc-search"><Search size={19} /><input type="search" ref={search} aria-label="Search participants" placeholder="Search guests" value={term} onChange={event => setTerm(event.target.value)} /></label>
+      {checkIn ? <div className="ecc-actions">
+        {[['','Everyone'],['waiting','Waiting'],['checked','Checked in']].map(([id,label])=>
+          <button key={id} aria-pressed={filters.attendance===id} onClick={()=>setFilters({...filters,attendance:id})}>{label}</button>)}
+      </div> : <details className="ecc-roster-filters"><summary>Filters{filterCount>0?' ('+filterCount+')':''}</summary>
+      <div className="ecc-filters">{filterOptions.filter(([key]) => competition || !['team','preference'].includes(key)).map(([key, label, options]) => <Field key={key} label={label}>
         <select value={filters[key]} onChange={event => setFilters({ ...filters, [key]: event.target.value })}><option value="">All</option>
           {options.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select>
-      </Field>)}</div>}
+      </Field>)}</div>{filterCount>0 && <button onClick={()=>setFilters(emptyFilters)}>Clear filters</button>}</details>}
       <p className="ecc-muted ecc-result-count">{visible.length} shown{checkInEnabled && ' · ' + checkCount + ' checked in'}</p>
-      {walkIn && <div className="ecc-inset"><h3>Walk-in registration</h3>
-        <Form label="Register and check in" onSave={async values => {
-          const ok = await save('walk_in', { ...values, person: currentWalkIn.current });
-          if (ok) { currentWalkIn.current = crypto.randomUUID(); setWalkIn(false); setTerm(''); }
+      {walkIn && <div className="ecc-inset"><h3>{checkIn ? 'Walk-in registration' : 'Advance registration'}</h3>
+        <Form label={checkIn ? 'Register and check in' : 'Add to guest list'} onSave={async values => {
+          const ok = await save(checkIn ? 'walk_in' : 'register', { ...values, organisation:values.organisation.trim() || 'Independent', person: currentWalkIn.current });
+          if (ok) { currentWalkIn.current = crypto.randomUUID(); setWalkIn(false); setTerm(''); setFilters(emptyFilters); }
           return ok;
         }}>
           <div className="ecc-field-grid">
-            <TextField label="Full name" name="full_name" required />
-            <Field label="Organisation"><select name="organisation" required defaultValue=""><option value="" disabled>Select organisation</option>
-              {organisations.map(org => <option key={org}>{org}</option>)}</select></Field>
+            <TextField label="Full name" name="full_name" value={term.trim()} required />
+            <Field label="Organisation (optional)"><input name="organisation" list="event-organisations" maxLength={150} placeholder="Independent" />
+              <datalist id="event-organisations">{unique(data.people.map(p=>p.organisation)).map(([org])=><option value={org} key={org}/>)}</datalist>
+            </Field>
             <TextField label="Department" name="department" />
-            <Field label="Team"><select name="team" defaultValue={smallest?.number ?? ''}><option value="">Unassigned</option>
+            {competition && data.teams.length>0 && <Field label="Team"><select name="team" defaultValue={smallest?.number ?? ''}><option value="">Unassigned</option>
               {data.teams.map(team => <option key={team.number} value={team.number}>{team.name}{team.number === smallest?.number ? ' (smallest team)' : ''}</option>)}
-            </select></Field>
+            </select></Field>}
           </div>
           <label className="ecc-check"><input type="checkbox" name="allow_duplicate" value="true" /> I verified that any matching entry is a different person</label>
         </Form>
@@ -70,17 +79,24 @@ export function Participants({ data, save, checkIn = false }: { data: Snapshot; 
       {visible.length === 0 ? <Empty>{data.people.length ? 'No participants match this search.' : 'No registrations have been received.'}</Empty>
         : <ul className="ecc-roster">{visible.map(person => <li key={person.id}>
           <div className="ecc-roster-row">
-            <div><strong>{person.full_name}</strong><p>{person.organisation} · {person.department}</p></div>
-            <TeamName team={teamFor(data.teams, person.team)} />
+            <div><strong>{person.full_name}</strong><p>{person.organisation}{person.department!=='Unspecified' && ' · '+person.department}</p></div>
+            {competition && <TeamName team={teamFor(data.teams, person.team)} />}
             <span className="ecc-row-state">{checkInEnabled
               ? person.checked_at ? <span className="ecc-pill ecc-pill-green">Checked in {time(person.checked_at, data.event.time_zone)}</span>
                 : <span className="ecc-pill">{person.attendance === 'No' ? 'Declined' : 'Awaiting check-in'}</span>
               : <span className="ecc-pill">{person.attendance === 'Yes' ? 'RSVP confirmed' : person.attendance === 'No' ? 'Declined' : 'RSVP pending'}</span>}
               {checkInEnabled && person.walk_in && <span className="ecc-pill">Walk-in</span>}
               {(duplicates.get(duplicateKey(person)) ?? 0) > 1 && <span className="ecc-pill">Possible duplicate</span>}</span>
+            {checkIn && writer && !person.checked_at && person.attendance!=='No' && duplicates.get(duplicateKey(person))===1 ?
+              <button className="ecc-primary" disabled={!!checking} aria-label={'Check in '+person.full_name} onClick={async()=>{
+                setChecking(person.id);
+                try {
+                  if(await save('check_in',{person:person.id})){setTerm('');search.current?.focus();}
+                } finally {setChecking('');}
+              }}>{checking===person.id?'Saving…':'Check in'}</button> :
             <button aria-expanded={selected === person.id} onClick={() => setSelected(selected === person.id ? '' : person.id)}>
-              {checkIn && !person.checked_at ? 'Select' : 'Details'}
-            </button>
+              {checkIn && !person.checked_at ? 'Verify guest' : 'Details'}
+            </button>}
           </div>
           {selected === person.id && <PersonDetails person={person} data={data} save={save} checkIn={checkIn} />}
         </li>)}</ul>}
@@ -114,9 +130,9 @@ function PersonDetails({ person, data, save, checkIn }: { person: Person; data: 
     }}>Reverse check-in</button>}
     {!checkIn && <dl className="ecc-definition">
       <div><dt>Registration RSVP</dt><dd>{person.attendance ?? 'Unrecorded'}</dd></div>
-      <div><dt>Game preferences</dt><dd>{person.game_preferences.join(', ') || 'Unrecorded'}</dd></div>
+      {data.event.competition !== false && <><div><dt>Game preferences</dt><dd>{person.game_preferences.join(', ') || 'Unrecorded'}</dd></div>
       <div><dt>Activity preference</dt><dd>{person.activity_type ?? 'Unrecorded'}</dd></div>
-      <div><dt>Captain interest</dt><dd>{person.captain_interest ?? 'Unrecorded'}</dd></div>
+      <div><dt>Captain interest</dt><dd>{person.captain_interest ?? 'Unrecorded'}</dd></div></>}
     </dl>}
     {!checkIn && isLead(data.role) && <>
       <details><summary>Edit participant</summary>
@@ -126,11 +142,11 @@ function PersonDetails({ person, data, save, checkIn }: { person: Person; data: 
           <TextField label="Department" name="department" value={person.department} required />
         </div></Form>
       </details>
-      <Form label="Save team assignment" onSave={values => save('assign', { ...values, person: person.id })}>
+      {data.event.competition !== false && <Form label="Save team assignment" onSave={values => save('assign', { ...values, person: person.id })}>
         <Field label="Assigned team"><select name="team" defaultValue={person.team ?? ''}><option value="">Unassigned</option>
           {data.teams.map(team => <option key={team.number} value={team.number}>{team.name}</option>)}</select></Field>
-      </Form>
-      {!person.walk_in && !privateDetails && <button onClick={() => void loadPrivate()} disabled={loading}>Show private registration details</button>}
+      </Form>}
+      {!checkInEnabled && !person.walk_in && !privateDetails && <button onClick={() => void loadPrivate()} disabled={loading}>Show private registration details</button>}
       {privateDetails && <dl className="ecc-definition"><div><dt>Phone</dt><dd>{privateDetails.phone ?? 'Unrecorded'}</dd></div>
         <div><dt>Email</dt><dd>{privateDetails.email ?? 'Unrecorded'}</dd></div>
         <div><dt>Accessibility notes</dt><dd>{privateDetails.accessibility ?? 'Unrecorded'}</dd></div></dl>}
@@ -151,7 +167,7 @@ export function Teams({ data, save }: { data: Snapshot; save: Save }) {
       <a className="ecc-button" href={`${displayPath}/${data.event.id}/seating`} target="_blank" rel="noreferrer">Open seating display ↗</a>
       {editable && <button onClick={() => participantExport(data.event, [...data.people].sort((a,b) => (a.team ?? 999) - (b.team ?? 999)), data.teams)}><Download size={16} /> Export teams</button>}
       <button onClick={() => window.print()}><Printer size={16} /> Print</button>
-      {editable && <button className="ecc-primary" disabled={!remaining.length || !data.teams.length} onClick={() => setPreview(previewAllocation(data.teams, data.people))}>Preview allocation</button>}
+      {editable && data.teams.length>0 && remaining.length>0 && <button className="ecc-primary" onClick={() => setPreview(previewAllocation(data.teams, data.people))}>Preview allocation</button>}
     </div>}>
       <p>{remaining.length} eligible participants unassigned{data.event.allocations_published_at ? ' · Allocation published' : ''}</p>
       {preview && <div className="ecc-inset">
@@ -163,6 +179,12 @@ export function Teams({ data, save }: { data: Snapshot; save: Save }) {
         }}>Publish {preview.length} assignments</button><button onClick={() => setPreview(null)}>Cancel</button></div>
       </div>}
     </Panel>
+    {editable && <details className="ecc-panel" open={!data.teams.length || undefined}><summary>Add a team</summary>
+      <Form key={data.teams.length} label="Add team" reset onSave={values => save('team', { ...values, team: Math.max(0, ...data.teams.map(team => team.number)) + 1 })}>
+        <TextField label="Name" name="name" maxLength={80} required /><Field label="Colour"><input name="colour" type="color" defaultValue={['#166534','#2563EB','#DB2777','#D97706','#7C3AED','#0F766E'][data.teams.length%6]} /></Field>
+      </Form>
+    </details>}
+
     <div className="ecc-team-grid">{data.teams.map(team => {
       const members = data.people.filter(person => person.team === team.number);
       const standing = ranked.find(row => row.number === team.number);
@@ -208,10 +230,5 @@ export function Teams({ data, save }: { data: Snapshot; save: Save }) {
         </Form></details>}
       </article>;
     })}</div>
-    {editable && <details className="ecc-panel"><summary>Add a team</summary>
-      <Form label="Add team" reset onSave={values => save('team', { ...values, team: Math.max(0, ...data.teams.map(team => team.number)) + 1 })}>
-        <TextField label="Name" name="name" maxLength={80} required /><Field label="Colour"><input name="colour" type="color" defaultValue="#A6F15D" /></Field>
-      </Form>
-    </details>}
   </>;
 }

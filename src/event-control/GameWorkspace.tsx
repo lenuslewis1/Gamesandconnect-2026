@@ -36,12 +36,14 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   const games = [...data.games].sort((a,b) => order(a.id) - order(b.id) || a.name.localeCompare(b.name));
   const setup = data.event.id === rootEvent ? data.activities.find(activity => activity.id === rootsTeamSetupId) : undefined;
   const showSetup = Boolean(setup && search.get('activity') === 'team-setup');
-  const game = showSetup ? undefined : games.find(item => item.id === search.get('game'));
+  const {active,next} = programme(data.activities);
+  const focus = search.get('game') ?? (data.event.id===rootEvent ? null : active?.game ?? next?.game ?? games[0]?.id);
+  const game = showSetup ? undefined : games.find(item => item.id === focus);
   const rules = data.event.id === rootEvent ? rootsGameRules.find(item => item.id === game?.id) : undefined;
   const scores = data.scores.filter(score => score.game === game?.id);
   const base = `${controlPath}/${data.event.id}`;
-  const { active } = programme(data.activities);
-  const slot = game && (active?.game === game.id ? active : data.activities.find(item => item.game === game.id));
+
+  const slot = game && (active?.game === game.id ? active : data.activities.find(item => item.game === game.id && !['completed','skipped'].includes(item.status)) ?? data.activities.find(item=>item.game===game.id));
   const lead = isLead(data.role);
   const fitnessKnockout = data.event.id === rootEvent && game?.id === 'fitness';
   const limboTeamScoring = data.event.id === rootEvent && game?.id === 'limbo';
@@ -113,7 +115,8 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
           </button>
         </details>}
       </div>
-      <GameRulesStep key={`${game.id}:${roundVersion}`} game={game} rules={rules}>
+      <GameRulesStep key={`${game.id}:${roundVersion}`} game={game} rules={rules}
+        start={lead && slot && canStart ? ()=>save('activity',{id:slot.id,command:'start'}) : undefined}>
         {lead && slot && canStart && <div className="ecc-actions"><button type="button" className="ecc-primary"
           onClick={() => void save('activity',{id:slot.id,command:'start'})}>Start game</button></div>}
         {lead && slot && active && active.id !== slot.id && <p className="ecc-muted">
@@ -151,6 +154,7 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
             </li>;
           })}</ul> : <p className="ecc-muted">Add teams before recording results.</p>}
         </Panel>
+        {game.id === 'charades' && lead && <OperationsList data={data} save={save} kind="charades" />}
         {game.id === 'kahoot' && (lead || data.role === 'technical') && <OperationsList data={data} save={save} kind="quiz" />}
         {game.id === 'tug' && data.role !== 'technical' && <OperationsList data={data} save={save} kind="fixtures" />}
         <GameManagement game={game} data={data} save={save} userId={userId} />
@@ -162,8 +166,8 @@ export function GameWorkspace({ data, save, userId, onSelect, refresh }: {
   </>;
 }
 
-function GameRulesStep({ game, rules, children }: {
-  game: Game; rules?: typeof rootsGameRules[number]; children: ReactNode;
+function GameRulesStep({ game, rules, children, start }: {
+  game: Game; rules?: typeof rootsGameRules[number]; children: ReactNode; start?:()=>Promise<boolean>;
 }) {
   const [ready, setReady] = useState(false);
   useGameStage('ready',ready ? {heading:'Ready to play'} : undefined);
@@ -177,7 +181,10 @@ function GameRulesStep({ game, rules, children }: {
     {ready ? children : <Panel title={`${game.name} rules and scoring`} className="ecc-game-rules" fullscreen>
       {rules ? <GameRuleCopy rules={rules} /> :
         <p>{game.rules || game.description || 'Review the game with the facilitator before continuing.'}</p>}
-      <div className="ecc-actions ecc-spaced"><button type="button" className="ecc-primary" onClick={() => setReady(true)}>Continue to game</button></div>
+      <div className="ecc-actions ecc-spaced">
+        {start && <button type="button" className="ecc-primary" onClick={async()=>{if(await start())setReady(true);}}>Start game</button>}
+        <button type="button" className={start?'':'ecc-primary'} onClick={() => setReady(true)}>{start?'Preview controls':'Continue to game'}</button>
+      </div>
     </Panel>}
   </div>;
 }

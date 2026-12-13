@@ -36,7 +36,7 @@ export const statusLabels: Record<Status, string> = {
 type Timestamp = string;
 export type EventInfo = {
   id: string; name: string; venue: string; time_zone: string; starts_at: Timestamp; closes_at: Timestamp;
-  points_cap: number; allocations_published_at: Timestamp | null;
+  competition: boolean; points_cap: number; allocations_published_at: Timestamp | null;
 };
 export type Team = { number: number; name: string; colour: string; captain: string | null; deputy: string | null };
 export type Person = {

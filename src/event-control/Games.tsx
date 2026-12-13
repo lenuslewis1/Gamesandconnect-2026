@@ -52,7 +52,7 @@ export function GameManagement({ data, save, userId, game }: { data: Snapshot; s
   </>;
 }
 
-function GameForm({ game, data, save }: { game?: Game; data: Snapshot; save: Save }) {
+export function GameForm({ game, data, save }: { game?: Game; data: Snapshot; save: Save }) {
   return <Form label={game ? 'Save game' : 'Add game'} reset={!game} onSave={values => save('game', { ...values, game: game?.id ?? crypto.randomUUID() })}>
     <div className="ecc-field-grid">
       <TextField label="Game name" name="name" value={game?.name} required />
@@ -75,7 +75,7 @@ export function Scoring({ data, save, userId }: { data: Snapshot; save: Save; us
   const [gameId, setGameId] = useState('');
   const resultHint = rootsResultHint(data.event.id,gameId);
   return <>
-    {allowedGames.length > 0 && <Panel title="Submit raw result" fullscreen>
+    {allowedGames.length > 0 && <details className="ecc-panel"><summary>Submit a result for review</summary>
       <Form label={resultHint ? 'Save result' : 'Submit for review'} reset onSave={async values => {
         const saved = await save('submit_score', values);
         if (saved) setGameId('');
@@ -88,7 +88,7 @@ export function Scoring({ data, save, userId }: { data: Snapshot; save: Save; us
         <NoteField label="Raw result" name="raw" maxLength={500} required />
       </div></Form>
       {resultHint && <p className="ecc-muted">{resultHint}</p>}
-    </Panel>}
+    </details>}
     <Panel title="Score review" fullscreen>
       <p className="ecc-muted">Championship cap · {data.event.points_cap} points per team</p>
       {data.event.id === rootEvent && <p className="ecc-muted">Game points are added when you save a result. For placement scoring, enter every team’s result and resolve any ties.</p>}

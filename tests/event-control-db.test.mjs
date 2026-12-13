@@ -426,6 +426,8 @@ test('Roots event migration connects the registration roster and enforces event 
     }
     await db.exec('rollback');
 
+    await db.exec('reset role');
+    await db.exec(await readFile(new URL('20261213131607_reusable_event_management.sql',folder),'utf8'));
     await as(null);
     await db.query(`insert into public.key_roots_registrations(id,full_name,organisation,department,phone,email,accessibility,attendance,acknowledged)
       values($1,'Ama Test','Roots Hospitality International','Rooms','0200000000','ama@example.test','Private note','Yes',true)`,[registration]);
@@ -449,7 +451,36 @@ test('Roots event migration connects the registration roster and enforces event 
     await save('create_event',{ name:'Future Corporate Event',venue:'Accra',time_zone:'Africa/Accra',points_cap:70,starts_at:'2027-02-01T16:00',closes_at:'2027-02-01T21:00'},'future-event');
     assert.equal((await snapshot('future-event')).people.length,0);
 
-    await as(users.viewer);
+    {
+      await save('item',{kind:'equipment',title:'Projector',details:'Stage',done:true},'future-event');
+      const setup = {source:event,name:'Annual retreat',venue:'Tema',time_zone:'Africa/Accra',points_cap:80,starts_at:'2027-03-04T10:00',closes_at:'2027-03-04T23:00'};
+      await save('create_event',setup,'retreat');
+      await save('create_event',{...setup,source:'future-event'},'equipment-copy');
+      const checklist = (await snapshot('equipment-copy')).items;
+      assert.equal(checklist[0].title,'Projector');
+      assert.equal(checklist[0].done,false);
+      const copy = await snapshot('retreat');
+      assert.equal(copy.activities.length,21);
+      assert.ok(copy.activities.every(a => a.status==='upcoming' && !a.started_at && !a.facilitator));
+      assert.equal(copy.teams.length,10);
+      assert.equal(copy.teams[0].captain,null);
+      assert.equal(copy.people.length+copy.scores.length+copy.staff.length,0);
+      await save('create_event',{...setup,competition:false},'conference');
+      const plain = await snapshot('conference');
+      assert.equal(plain.event.competition,false);
+      assert.equal(plain.games.length+plain.teams.length,0);
+      assert.ok(plain.activities.length && plain.activities.every(a=>!a.game));
+      const guest = {full_name:'Guest One',organisation:'Independent',person:walkIn};
+      await save('register',guest,'conference');
+      assert.equal((await snapshot('conference')).people[0].checked_at,null);
+      await assert.rejects(save('register',guest,'conference'),/duplicate/i);
+      await save('check_in',{person:walkIn},'conference');
+      const checked = (await snapshot('conference')).people[0];
+      assert.ok(checked.checked_at && !checked.walk_in);
+      await as(users.viewer);
+      assert.deepEqual((await db.query('select public.event_ops_list() as data')).rows[0].data.map(e=>e.id),[event]);
+      await assert.rejects(save('register',guest),/access required/i);
+    }
     assert.deepEqual(await snapshot(),{role:'viewer'});
     await assert.rejects(save('display',{command:'leaderboard'}), /do not have access/i);
     await as(users.clerk);
@@ -591,6 +622,31 @@ test('Roots event migration connects the registration roster and enforces event 
     for (const migration of ['20261207123958_event_fixture_ballots.sql',
       '20261208221617_roots_fitness_knockout.sql','20261209055611_event_game_record_reset.sql']) {
       await db.exec(await readFile(new URL(migration,folder),'utf8'));
+    }
+    await db.exec(await readFile(new URL('20261213133342_event_game_selection.sql',folder),'utf8'));
+    {
+      await as(users.lead);
+      const plan = (state,rows)=>({activities:state.activities,games:state.games,starts_at:state.event.starts_at,rows});
+      const firstPlan = plan(await snapshot('future-event'),[
+        {title:'Opening',minutes:10,gap:0},
+        {title:'Charades',game:'charades',minutes:20,gap:5},
+        {title:'Table Tennis',game:'table-tennis',minutes:15,gap:0},
+      ]);
+      await save('save_plan',firstPlan,'future-event');
+      const planned = await snapshot('future-event');
+      assert.deepEqual(planned.activities.map(a=>a.game),[null,'charades','table-tennis']);
+      assert.equal(Date.parse(planned.activities[1].scheduled_start)-Date.parse(planned.event.starts_at),900000);
+      assert.equal(planned.items.filter(i=>i.kind==='charades').length,30);
+      await assert.rejects(save('save_plan',firstPlan,'future-event'),/event changed/i);
+      const revised = plan(planned,[{...firstPlan.rows[1],id:planned.activities[1].id}]);
+      await save('save_plan',revised,'future-event');
+      const updated = await snapshot('future-event');
+      assert.deepEqual(updated.games.map(g=>g.id),['charades']);
+      assert.equal(updated.activities[0].id,planned.activities[1].id);
+      await save('activity',{command:'start',id:updated.activities[0].id},'future-event');
+      await assert.rejects(save('save_plan',plan(updated,[]),'future-event'),/live programme/i);
+      await as(users.clerk);
+      await assert.rejects(save('save_plan',firstPlan),/only event leads/i);
     }
     const resetGame = payload => db.query('select public.event_ops_reset_game($1,$2)',[event,payload]);
     await as(users.lead);
