@@ -9,7 +9,7 @@ const title = 'Robert & Sons Staff Day';
 const eventDetails = 'Friday, 8 January 2027 · Central Hotel, Ridge';
 
 const nonBlank = String.raw`.*\S.*`;
-const organisations = ['Robert & Sons'];
+const organisations = ['Robert & Sons', 'Other'];
 const sexOptions = ['Male', 'Female'];
 const games = ['Limbo', 'Giant Jenga', 'Table Tennis', 'Archery', 'Word Search', 'Charades', 'Live Quiz Challenge', 'Happy to participate in any game'];
 const activityTypes = [
@@ -28,15 +28,20 @@ interface RegistrationSelectProps {
 }
 
 function RegistrationSelect({ name, label, options, required = false }: RegistrationSelectProps) {
+  const [other, setOther] = useState(false);
   const id = `roots-${name}`;
 
   return (
     <div>
       <label htmlFor={id}>{label}</label>
-      <select id={id} name={name} defaultValue={name === 'organisation' ? organisations[0] : ''} required={required}>
+      <select onChange={event => setOther(event.target.value === "Other")} id={id} name={name} defaultValue={name === 'organisation' ? organisations[0] : ''} required={required}>
         <option value="" disabled={required}>{required ? 'Select an option' : 'Select an option (optional)'}</option>
         {options.map(option => <option key={option}>{option}</option>)}
       </select>
+      {name === 'organisation' && other && <div className="mt-4">
+        <label htmlFor="other-org">Organisation name</label>
+        <Input id="other-org" name="other-org" required maxLength={150} pattern={nonBlank} />
+      </div>}
     </div>
   );
 }
@@ -59,12 +64,13 @@ export default function StaffDayRegistration() {
     const field = (name: string) => String(data.get(name) ?? '').trim() || null;
     const registration = {
       full_name: field('full-name'),
-      organisation: field('organisation'),
+      organisation: field('other-org') ?? field('organisation'),
       department: field('department'),
       sex: field('gender'),
       phone: field('phone'),
       email: field('email'),
       game_preferences: data.getAll('game-preferences').map(String),
+      other_games: field('other-games'),
       activity_type: field('activity-type'),
       accessibility: field('accessibility'),
       attendance: field('attendance'),
@@ -162,6 +168,11 @@ export default function StaffDayRegistration() {
                       ))}
                     </div>
                   </fieldset>
+                  <div>
+                    <label htmlFor="other-games">Other games <span>(optional)</span></label>
+                    <Input id="other-games" name="other-games" maxLength={300} placeholder="e.g. Scrabble, Ludo, Chess" aria-describedby="other-hint" />
+                    <p id="other-hint">Separate game names with commas.</p>
+                  </div>
                   <RegistrationSelect name="activity-type" label="What type of activities are you most comfortable with?" options={activityTypes} />
                   <div>
                     <label htmlFor="roots-accessibility">Is there anything we should consider to make your participation comfortable and accessible? <span>(optional)</span></label>
