@@ -8,7 +8,6 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/lib/supabase";
 import { chosenPayment } from "@/lib/chosenPayment.mjs";
 
@@ -34,10 +33,12 @@ type Step = "details" | "processing" | "waiting" | "unconfirmed" | "success" | "
 type PaymentType = "full" | "part" | "later";
 
 const paymentAttemptSchema = z.object({
-    id: z.number().int().positive(),
-    amount: z.number().positive(),
-    total: z.number().positive(),
-    reference: z.string().nullable(),
+    token: z.string().regex(/^[a-f0-9]{64}$/),
+    id: z.number().int().positive().nullable(),
+    amount: z.number().nonnegative(),
+    total: z.number().nonnegative(),
+    paid: z.number().nonnegative(),
+    status: z.enum(["pending", "completed", "failed", "free", "pay_later"]),
 });
 type PaymentAttempt = z.infer<typeof paymentAttemptSchema>;
 
@@ -70,17 +71,6 @@ const formatPhoneNumberForDb = (phone: string) => {
     return "+233" + digits.replace(/^0/, "");
 };
 
-const getPaymentResult = (payload: any) => {
-    const status = [payload?.status, payload?.payment_status, payload?.paymentStatus, payload?.data?.status]
-        .find(value => typeof value === "string" && value.trim())?.toLowerCase().trim();
-    return {
-        isConfirmed: payload?.is_confirmed === true || payload?.is_confirmed === "true"
-            || ["success", "successful", "confirmed", "paid", "completed"].includes(status),
-        isFailed: payload?.is_failed === true || payload?.is_failed === "true"
-            || ["failed", "declined", "cancelled", "canceled", "rejected", "error"].includes(status),
-    };
-};
-
 const paymentRequest = (name: "pay" | "verify-payment", body: object, signal?: AbortSignal) =>
     fetch(import.meta.env.VITE_SUPABASE_URL + "/functions/v1/" + name, {
         method: "POST",
@@ -104,7 +94,6 @@ interface BookingFormProps {
 }
 
 const BookingForm = ({ event }: BookingFormProps) => {
-    const { toast } = useToast();
     const [attempt, setAttempt] = useState(() => loadPaymentAttempt(event.id));
     const [step, setStep] = useState<Step>(() => attempt ? "unconfirmed" : "details");
     const [selectedNetwork, setSelectedNetwork] = useState(NETWORKS[0].id);
@@ -115,7 +104,6 @@ const BookingForm = ({ event }: BookingFormProps) => {
     const [partPaymentAmount, setPartPaymentAmount] = useState("");
     const submitting = useRef(false);
     const mounted = useRef(false);
-    const hasEventRegistration = useRef(false);
     const headingRef = useRef<HTMLHeadingElement>(null);
     const form = useForm<FormValues>({
         resolver: zodResolver(formSchema),
@@ -128,7 +116,7 @@ const BookingForm = ({ event }: BookingFormProps) => {
         retry: false,
         queryFn: async ({ signal }) => {
             const { data, error } = await supabase.from("ticket_tiers").select("id,name,description,price")
-                .eq("event_id", event.id).order("sort_order").abortSignal(signal);
+                .eq("event_id", event.id).order("sort_order").order("id").abortSignal(signal);
             if (error) throw error;
             return (data || []) as TicketTier[];
         },
@@ -144,17 +132,16 @@ const BookingForm = ({ event }: BookingFormProps) => {
     const customPayment = chosenPayment(partPaymentAmount, total);
     const payingAmount = paymentType === "full" ? total : paymentType === "part" ? customPayment?.amount ?? 0 : 0;
     const balance = paymentType === "part" ? customPayment?.balance : total;
-    const isPartialPayment = !free && paymentType === "part" && payingAmount < total;
     const needsPayment = !free && paymentType !== "later";
     const submitLabel = free ? "Confirm free booking"
         : paymentType === "later" ? "Book and pay later"
         : payingAmount > 0 ? "Pay " + money(payingAmount) : "Pay with Mobile Money";
-    const paidBalance = attempt ? Math.round((attempt.total - attempt.amount) * 100) / 100 : 0;
+    const paidBalance = attempt ? Math.round((attempt.total - attempt.paid) * 100) / 100 : 0;
 
     const storeAttempt = useCallback((payment: PaymentAttempt | null) => {
         setAttempt(payment);
         try {
-            if (payment) sessionStorage.setItem(paymentStorageKey(event.id), JSON.stringify(payment));
+            if (payment?.status === "pending") sessionStorage.setItem(paymentStorageKey(event.id), JSON.stringify(payment));
             else sessionStorage.removeItem(paymentStorageKey(event.id));
         } catch {
             // The current page can still check the payment if browser storage is unavailable.
@@ -181,22 +168,20 @@ const BookingForm = ({ event }: BookingFormProps) => {
 
         const check = async () => {
             try {
-                const response = await paymentRequest("verify-payment", {
-                    registration_id: attempt.id,
-                    transaction_reference: attempt.reference,
-                }, controller.signal);
+                const response = await paymentRequest("verify-payment", { token: attempt.token }, controller.signal);
                 if (response.ok) {
-                    const data = await response.json();
+                    const data = paymentAttemptSchema.parse({ ...await response.json(), token: attempt.token });
                     if (controller.signal.aborted) return;
-                    const result = getPaymentResult(data);
-                    if (result.isConfirmed) {
-                        setStep("success");
+                    setRegistrationId(data.id);
+                    if (data.status === "failed") {
+                        storeAttempt(null);
+                        setPaymentMessage("The Mobile Money payment was declined.");
+                        setStep("failed");
                         return;
                     }
-                    if (result.isFailed) {
-                        storeAttempt(null);
-                        setPaymentMessage(data.message || "The Mobile Money payment was declined.");
-                        setStep("failed");
+                    if (data.status !== "pending") {
+                        storeAttempt(data);
+                        setStep("success");
                         return;
                     }
                 }
@@ -215,160 +200,72 @@ const BookingForm = ({ event }: BookingFormProps) => {
         };
     }, [step, attempt, storeAttempt]);
 
-    const attendee = (values: FormValues, status: "confirmed" | "pending") => ({
-        event_id: event.id,
-        full_name: values.full_name,
-        email: values.email,
-        phone: values.phone,
-        ticket_count: values.ticket_count,
-        status,
-    });
-
-    const syncPendingAttendee = async (values: FormValues) => {
-        if (hasEventRegistration.current) return;
-        try {
-            const { error } = await supabase.from("event_registrations").insert(attendee(values, "pending"));
-            if (error) throw error;
-            hasEventRegistration.current = true;
-        } catch (error) {
-            console.error("Event registration sync error:", error);
-        }
-    };
-
-    const notify = async (values: FormValues, id: number, status: "confirmed" | "pending") => {
-        try {
-            const { data, error } = await supabase.functions.invoke("send-confirmation-email", {
-                body: {
-                    to: values.email,
-                    phone: formatPhoneNumberForDb(values.phone),
-                    customer_name: values.full_name,
-                    event_title: event.title,
-                    event_date: event.date,
-                    event_time: event.time_range,
-                    event_location: event.location,
-                    ticket_count: values.ticket_count,
-                    ticket_tier: selectedTier?.name || (free ? "Free" : "Standard"),
-                    total_amount: total,
-                    booking_reference: id,
-                    transaction_id: "",
-                    registration_status: status,
-                },
-            });
-            if (!error && data?.sms?.success === true) return;
-        } catch (error) {
-            console.error("Booking notification failed:", error);
-        }
-        toast({ title: "Booking saved", description: "We couldn’t send a confirmation text. Keep your booking reference." });
-    };
-
     const submitBooking = async (values: FormValues) => {
         if (submitting.current || !pricing.isSuccess || (needsPayment && payingAmount <= 0)) return;
         submitting.current = true;
         setPaymentMessage("");
+        setRegistrationId(null);
         setStep("processing");
 
+        const token = Array.from(crypto.getRandomValues(new Uint8Array(32)),
+            byte => byte.toString(16).padStart(2, "0")).join("");
+        const pendingAttempt: PaymentAttempt = { token, id: null, total, amount: payingAmount, paid: 0, status: "pending" };
+        // Save the private booking token before the request can send a Mobile Money prompt.
+        storeAttempt(pendingAttempt);
+        const controller = new AbortController();
+        const requestTimeout = setTimeout(() => controller.abort(), 25000);
         try {
-            if (free) {
-                const { data, error } = await supabase.from("event_registrations").insert(attendee(values, "confirmed"))
-                    .select("id").single();
-                if (error) throw error;
-                const id: number = data.id;
-                setRegistrationId(id);
-                await notify(values, id, "confirmed");
-                setStep("success");
-                return;
-            }
-
-            const phone = formatPhoneNumberForDb(values.phone);
-            const booking = {
+            const response = await paymentRequest("pay", {
+                token,
                 event_id: event.id,
-                ticket_tier_id: selectedTier?.id ?? null,
+                tier_id: selectedTier?.id ?? null,
                 full_name: values.full_name,
                 email: values.email,
-                phone_number: phone,
-                number_of_participants: values.ticket_count,
-                location: "Accra",
-                payment_status: "pending",
-                total_amount: total,
-            };
-            const query = registrationId === null
-                ? supabase.from("registrations").insert({ ...booking, amount_paid: 0 })
-                : supabase.from("registrations").update(booking).eq("id", registrationId);
-            const { data, error } = await query.select("id").single();
-            if (error) throw error;
-            const id: number = data.id;
-            setRegistrationId(id);
-
-            if (paymentType === "later") {
-                await syncPendingAttendee(values);
-                await notify(values, id, "pending");
-                setStep("success");
+                phone: formatPhoneNumberForDb(values.phone),
+                quantity: values.ticket_count,
+                expected_pesewas: Math.round(total * 100),
+                mode: free ? "later" : paymentType,
+                part_pesewas: paymentType === "part" ? Math.round(payingAmount * 100) : null,
+                network: selectedNetwork,
+            }, controller.signal);
+            const payload = await response.json();
+            if (!mounted.current) return;
+            if (response.status === 400) {
+                storeAttempt(null);
+                setPaymentMessage(payload.error || "Check your booking details and try again.");
+                setStep("details");
                 return;
             }
-
-            if (!mounted.current) return;
-            // Keep enough to verify this payment after a refresh without storing contact details.
-            const pendingAttempt: PaymentAttempt = { id, amount: payingAmount, total, reference: null };
-            storeAttempt(pendingAttempt);
-            const controller = new AbortController();
-            const requestTimeout = setTimeout(() => controller.abort(), 25000);
-            try {
-                const response = await paymentRequest("pay", {
-                    event_id: event.id,
-                    registration_id: id,
-                    account_number: phone.replace(/\D/g, ""),
-                    account_name: values.full_name,
-                    amount: payingAmount,
-                    total_amount: total,
-                    payment_amount: payingAmount,
-                    network: selectedNetwork,
-                    narration: event.title + " - " + (selectedTier?.name || "Standard") + " x" + values.ticket_count
-                        + (isPartialPayment ? " (Part Payment)" : ""),
-                }, controller.signal);
-                const result = await response.json();
-                if (response.status < 500 && response.status !== 408 && result.success === false) {
-                    storeAttempt(null);
-                    setPaymentMessage(result.error || result.message || "We couldn’t send the Mobile Money prompt.");
-                    setStep("failed");
-                    return;
-                }
-                if (!response.ok || result.success !== true) {
-                    setStep("unconfirmed");
-                    return;
-                }
-                const reference = result.transaction_reference || result.transactionReference
-                    || result.transaction_id || result.transactionId
-                    || result.collection_transaction_id || result.collectionTransactionId
-                    || result.data?.transaction_reference || result.data?.transactionReference
-                    || result.data?.transaction_id || result.data?.transactionId
-                    || result.data?.collection_transaction_id || result.data?.collectionTransactionId || null;
-                if (mounted.current) storeAttempt({ ...pendingAttempt, reference: reference === null ? null : String(reference) });
-            } catch (error) {
-                console.error("Could not confirm whether the payment request started:", error);
+            if (!response.ok) {
                 setStep("unconfirmed");
                 return;
-            } finally {
-                clearTimeout(requestTimeout);
             }
 
-            await syncPendingAttendee(values);
-            setStep("waiting");
-        } catch (error) {
-            console.error("Could not save booking:", error);
-            setPaymentMessage("We couldn’t save your booking. Your details are still here. Please try again.");
-            setStep("details");
+            const result = paymentAttemptSchema.parse({ ...payload, token });
+            setRegistrationId(result.id);
+            if (result.status === "failed") {
+                storeAttempt(null);
+                setPaymentMessage("The Mobile Money payment was declined.");
+                setStep("failed");
+                return;
+            }
+            storeAttempt(result);
+            setStep(result.status === "pending" ? "waiting" : "success");
+        } catch {
+            if (mounted.current) setStep("unconfirmed");
         } finally {
+            clearTimeout(requestTimeout);
             submitting.current = false;
         }
     };
 
-    const successTitle = attempt ? (paidBalance > 0 ? "Part payment received" : "Payment confirmed")
-        : free ? "You’re booked" : "Booking saved";
+    const successTitle = attempt?.status === "completed" ? (paidBalance > 0 ? "Part payment received" : "Payment confirmed")
+        : attempt?.status === "free" ? "You’re booked" : "Booking saved";
     const title = {
         details: "Book tickets",
         processing: needsPayment ? "Requesting Mobile Money payment" : "Saving your booking",
         waiting: "Approve the payment on your phone",
-        unconfirmed: "Payment status is still unknown",
+        unconfirmed: "Booking status is still unknown",
         failed: "Payment unsuccessful",
         success: successTitle,
     }[step];
@@ -524,7 +421,7 @@ const BookingForm = ({ event }: BookingFormProps) => {
                     <div role="status" className="space-y-3 py-2">
                         <Smartphone aria-hidden="true" className="h-8 w-8 text-foreground" />
                         <p className="text-sm">If prompted, approve {money(attempt?.amount ?? payingAmount)} on your phone. We’re checking for confirmation.</p>
-                        <p className="text-xs text-muted-foreground">Booking reference #{registrationId}</p>
+                        {registrationId !== null && <p className="text-xs text-muted-foreground">Booking reference #{registrationId}</p>}
                     </div>
                 )}
 
@@ -532,7 +429,7 @@ const BookingForm = ({ event }: BookingFormProps) => {
                     <div className="space-y-3 py-2">
                         <Clock aria-hidden="true" className="h-8 w-8 text-foreground" />
                         <p className="text-sm">Check your phone for a prompt or receipt. Checking again here won’t request another payment.</p>
-                        <p className="text-xs text-muted-foreground">Booking reference #{registrationId}</p>
+                        {registrationId !== null && <p className="text-xs text-muted-foreground">Booking reference #{registrationId}</p>}
                         <Button className="rounded-full" onClick={() => setStep("waiting")}>Check payment status</Button>
                     </div>
                 )}
@@ -552,17 +449,18 @@ const BookingForm = ({ event }: BookingFormProps) => {
                     <div className="space-y-3 py-2">
                         <CheckCircle2 aria-hidden="true" className="h-8 w-8 text-foreground" />
                         <p className="text-sm">
-                            {attempt ? (paidBalance > 0 ? "You paid " + money(attempt.amount) + " toward your booking." : "Your tickets are confirmed.")
-                                : free ? "Your free tickets are confirmed." : "Your booking is saved. Payment is still due."}
+                            {attempt?.status === "completed"
+                                ? (paidBalance > 0 ? "You paid " + money(attempt.paid) + " toward your booking." : "Your tickets are confirmed.")
+                                : attempt?.status === "free" ? "Your free tickets are confirmed." : "Your booking is saved. Payment is still due."}
                         </p>
                         <div className="space-y-1 rounded-lg bg-secondary/70 p-3 text-sm">
                             <p><strong>Booking reference</strong> #{registrationId}</p>
-                            {(attempt ? paidBalance > 0 : !free) && (
-                                <p><strong>Balance due</strong> {money(attempt ? paidBalance : total)}</p>
+                            {paidBalance > 0 && (
+                                <p><strong>Balance due</strong> {money(paidBalance)}</p>
                             )}
                         </div>
                         <Button className="rounded-full" asChild>
-                            <a href="#event-details" onClick={() => storeAttempt(null)}>View event details</a>
+                            <a href="#event-details">View event details</a>
                         </Button>
                     </div>
                 )}

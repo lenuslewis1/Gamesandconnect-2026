@@ -26,6 +26,8 @@ const Travel = lazy(() => import("./pages/Travel"));
 const Community = lazy(() => import("./pages/Community"));
 const Gallery = lazy(() => import("./pages/Gallery"));
 const Trivia = lazy(() => import("./pages/Trivia"));
+const LiveQuiz = lazy(() => import("../quiz/LiveQuiz"));
+const QuizAdmin = lazy(() => import("../quiz/QuizAdmin"));
 
 import AdminLayout from "./layouts/AdminLayout";
 const CorporateEnquiries = lazy(() => import("./pages/admin/CorporateEnquiries"));
@@ -95,6 +97,9 @@ const App = () => (
               <Route path="/community" element={<Community />} />
               <Route path="/gallery" element={<Gallery />} />
               <Route path="/trivia" element={<Trivia />} />
+              <Route path="/quiz" element={<LiveQuiz />} />
+              <Route path="/quiz/:code" element={<LiveQuiz />} />
+              <Route path="/quiz/:code/screen" element={<LiveQuiz projector />} />
               <Route path="/teams" element={<Teams />} />
               <Route path="/teams/:teamId" element={<TeamDetail />} />
               <Route path="/auth" element={<Auth />} />
@@ -131,6 +136,8 @@ const App = () => (
                   <Route path="/admin/gallery" element={<GalleryManager />} />
                   <Route path="/admin/teams-gallery" element={<TeamsGallery />} />
                   <Route path="/admin/game-day" element={<GameDayManager />} />
+                  <Route path="/admin/live-quiz" element={<QuizAdmin />} />
+                  <Route path="/admin/live-quiz/:code" element={<QuizAdmin />} />
                 </Route>
               </Route>
 

@@ -163,7 +163,7 @@ export function App() {
     <main>
       <div className="hero-stage">
       <section className="hero" aria-label="Games and Connect introduction">
-        <img src={`${G}play-accra.png`} alt="Friends playing limbo together on a beach in Accra" /><div className="hero-shade"></div>
+        <img src={`${G}hero-limbo.webp`} alt="A Games & Connect participant playing limbo as friends watch" fetchPriority="high" /><div className="hero-shade"></div>
         <div className="hero-copy"><h1><span className="sr-only">Games and Connect: game days, travel and community in Ghana. </span><span aria-hidden="true" key={headline}>{words[headline]}</span></h1><p>Epic game nights, road trips and experiences for young people.</p><div><AppButton href="/events">Explore events</AppButton><a className="down-button" href="#about" aria-label="Explore the page">↓</a></div></div>
       </section>
       <section className="portrait-cloud" aria-label="Games and Connect community moments">

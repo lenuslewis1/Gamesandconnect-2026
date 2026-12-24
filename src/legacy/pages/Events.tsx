@@ -13,6 +13,18 @@ import ScrollReveal from "@/components/ui/ScrollReveal";
 import SEOHead from "@/components/seo/SEOHead";
 import { BreadcrumbSchema } from "@/components/seo/StructuredData";
 
+const roots = {
+    id: 'roots-key-2026',
+    title: 'Roots Connect & Celebrate 2026',
+    date: '2026-12-09',
+    location: 'The Conclave, Osu, Accra',
+    image_url: '/assets/games-connect/roots-cover.webp',
+    description: 'Colleagues from Key Architectural and Roots Hospitality International came together for a night of team games and friendly competition.',
+    time_range: null,
+    price: null,
+    story: '/blog/roots-key-connect-celebrate-2026',
+};
+
 const Events = () => {
     const { data: events = [], isLoading, error } = useEvents();
 
@@ -37,7 +49,11 @@ const Events = () => {
     const datedEvents = events.filter(event => Number.isFinite(Date.parse(event.date)));
     const upcomingEvents = datedEvents.filter(event => Date.parse(event.date) >= startOfToday)
         .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-    const pastEvents = datedEvents.filter(event => Date.parse(event.date) < startOfToday)
+    const pastEvents: (typeof roots | typeof events[number])[] = datedEvents.filter(event => Date.parse(event.date) < startOfToday);
+    if (Date.parse(roots.date) < startOfToday && !events.some(event => event.title === roots.title)) {
+        pastEvents.push(roots);
+    }
+    pastEvents
         .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
     const visibleEvents = activeTab === 'past' ? pastEvents : upcomingEvents;
 
@@ -105,7 +121,7 @@ const Events = () => {
 
                                 return (
                                     <ScrollReveal key={event.id} delay={index * 0.1} width="100%" className="h-full">
-                                        <Link to={eventPath(event)} className="group block h-full">
+                                        <Link to={'story' in event ? event.story : eventPath(event)} className="group block h-full">
                                             <Card className={`h-full overflow-hidden border-border/60 hover:shadow-lg transition-all duration-300 flex flex-col ${isPast ? "opacity-90 saturate-50" : ""}`}>
                                                 <div className="relative aspect-[16/10] overflow-hidden">
                                                     <img
@@ -128,11 +144,11 @@ const Events = () => {
                                                             <Calendar className="h-3.5 w-3.5" />
                                                             <span>{formatDate(event.date)}</span>
                                                         </div>
-                                                        <div className="h-1 w-1 rounded-full bg-border" />
+                                                        {event.time_range && <><div className="h-1 w-1 rounded-full bg-border" />
                                                         <div className="flex items-center gap-1.5">
                                                             <Clock className="h-3.5 w-3.5" />
                                                             <span>{event.time_range}</span>
-                                                        </div>
+                                                        </div></>}
                                                     </div>
                                                     <h3 className="font-serif text-2xl font-medium mb-3 group-hover:text-[#4d7c0f] transition-colors line-clamp-2">
                                                         {event.title}
@@ -147,7 +163,7 @@ const Events = () => {
                                                 </CardContent>
                                                 <CardFooter className="p-6 pt-0 flex items-center justify-between border-t border-border/40 mt-auto bg-muted/5 group-hover:bg-muted/20 transition-colors">
                                                     <span className="text-lg font-bold text-foreground">
-                                                        {priceNum === 0 ? "Free Entry" : `GH₵${priceNum}`}
+                                                        {'story' in event ? 'Team building' : priceNum === 0 ? "Free Entry" : `GH₵${priceNum}`}
                                                     </span>
                                                     <span className="inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground px-4 py-2 text-sm font-medium transition-transform group-hover:scale-105 shadow-sm">
                                                         {isPast ? "View Story" : "Book"} <ArrowRight className="ml-1 h-3.5 w-3.5" />

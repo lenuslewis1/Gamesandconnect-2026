@@ -43,3 +43,13 @@ Before changing the public hostname, verify its Auth redirect allowlist in the e
 On November 3, 2026, the Games Connect BMS developer page showed no API keys. The local adapter replaces Hubtel for this function only; payment integrations are unchanged. Create a dedicated key after user approval, confirm an approved sender ID, and save both values as Supabase Edge Function secrets. Never store the key in frontend configuration or Git. Deploy `send-confirmation-email` only after configuration is available. Verify a controlled confirmation SMS and its delivery report before claiming the service is live. Existing public callers supply notification details; before exposing a funded production sender, validate booking details against stored records and enforce duplicate/rate limits.
 
 Run `node --test tests/bms-sms.test.mjs` for mocked provider contract and failure checks; these tests do not send messages or spend credits.
+
+## Secure guest checkout rollout
+
+The checkout migration, the new website build, and the `pay`, `verify-payment` and `payment-callback` Edge Functions are one release. The old public registration writes and the old endpoint contracts are removed. Use a short checkout maintenance window to apply the migration and activate all three functions and the website build before reopening checkout. A rollback must preserve the private registration policies and authenticated payment settlement.
+
+Before cutover, confirm in the DCM sandbox that it preserves the entire per-request HTTPS `callbackUrl`, including its query string, and sends a callback transaction ID that matches the ID returned on initiation. The query token is a one-payment credential. Keep full callback URLs out of logs accessible outside the payment team. The callback verifies the token and bound reference, and checks amount and currency when DCM includes them. This uses DCM's existing callback URL field and needs no new static secret.
+
+Drain or reconcile in-flight legacy Mobile Money attempts against DCM before cutover. Old attempts have no callback token or guest status token. If a new initiation times out before returning a bindable DCM reference, the attempt stays pending, even if an authenticated callback arrived early. For reconciliation, check the original attempt in DCM and bind only the provider-confirmed reference to that attempt through the service-role payment routine. Checking status must never create a second charge.
+
+In staging, verify free booking, pay later, full payment, and the minimum part payment of GH₵0.01. Confirm that checking again makes no second Mobile Money request, that the same callback applies funds once, and that the remaining balance and bookings appear correctly in Admin.

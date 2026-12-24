@@ -352,6 +352,10 @@ verify_jwt = false
 [functions.bulk-sms]
 verify_jwt = true
 
+# Requests must claim a one-time database token before sending.
+[functions.admin-sms-alert]
+verify_jwt = false
+
 [functions.send-confirmation-email]
 verify_jwt = true
 

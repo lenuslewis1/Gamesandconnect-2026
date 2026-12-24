@@ -10,6 +10,7 @@ const groups = [
         { title: "Dashboard", href: "/admin", icon: LayoutDashboard },
         { title: "Events", href: "/admin/events", icon: CalendarDays },
         { title: "Game Day Manager", href: "/admin/game-day", icon: Trophy },
+        { title: "Live Quiz", href: "/admin/live-quiz", icon: Trophy },
     ]},
     { title: "People & bookings", items: [
         { title: "Event Registrations", href: "/admin/registrations", icon: CalendarCheck },

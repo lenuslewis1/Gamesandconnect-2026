@@ -24,6 +24,10 @@ To activate using an authorized Supabase administrator session:
 
 ## Verification
 
+The `admin-sms-alert` function and its database triggers were deployed on November 13, 2026. They cover new paid bookings, confirmed free registrations, and contact messages. The function uses `ADMIN_SMS_PHONE` with the existing team number as its default. Contact message alerts direct the team to the admin inbox.
+
+Automatic alerts are paused while BMS configuration is incomplete. After setting `BMS_API_KEY` and `BMS_SENDER_ID`, move team booking alerts off the legacy Hubtel confirmation function before enabling these triggers to avoid duplicate texts. Leave customer confirmations in place. Enable the triggers by inserting the deployed `admin-sms-alert` URL into `private.admin_sms_config(endpoint)`, then verify receipt of a controlled booking and contact message alert.
+
 `npm run test:sms` runs provider-contract, authorization, idempotency, credit-estimate, and real PostgreSQL-engine migration/RLS tests using PGlite in memory. It uses synthetic data and mocked SMS requests.
 
 `scripts/audit-bulk-sms.js` is a Playwright CLI audit (`run-code --filename scripts/audit-bulk-sms.js`) against the local Vite server. It intercepts Supabase calls with synthetic contacts and verifies selection, disabled recipients, review cancellation, mock send history, exclusions, filtering, mobile layout and the contact form phone payload. Screenshots are written to ignored `output/playwright/`. The audit does not use a live admin login or contact BMS.

@@ -367,7 +367,7 @@ Deno.serve(async (req: Request) => {
 
         const [customerSmsResult, adminSmsResult] = await Promise.all([
             sendSms(payload.phone, customerSms),
-            sendSms(ADMIN_SMS_PHONE, adminSms),
+            Promise.resolve({ success: true, skipped: true }),
         ]);
 
         if (!customerSmsResult.success) {
