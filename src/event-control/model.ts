@@ -80,7 +80,7 @@ export type Snapshot = {
   games: Game[]; scores: Score[]; representatives: Representative[]; items: Item[]; display: DisplaySnapshot | null;
   audit: { id: number; actor: string | null; action: string; occurred_at: Timestamp }[];
 };
-export type RegistrationDetails = { phone: string | null; email: string | null; accessibility: string | null };
+export type RegistrationDetails = { phone: string | null; email: string | null; accessibility: string | null; sex?: string; mixed_team?: string; games_availability?: string; attendee_type?: string };
 export type Save = (operation: string, payload: Record<string, unknown>) => Promise<boolean>;
 
 export const isLead = (role: Role) => role === 'super_admin' || role === 'event_lead';

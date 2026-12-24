@@ -146,10 +146,11 @@ function PersonDetails({ person, data, save, checkIn }: { person: Person; data: 
         <Field label="Assigned team"><select name="team" defaultValue={person.team ?? ''}><option value="">Unassigned</option>
           {data.teams.map(team => <option key={team.number} value={team.number}>{team.name}</option>)}</select></Field>
       </Form>}
-      {!checkInEnabled && !person.walk_in && !privateDetails && <button onClick={() => void loadPrivate()} disabled={loading}>Show private registration details</button>}
+      {(!checkInEnabled || data.event.id === 'staff-day-2027-01-08') && !person.walk_in && !privateDetails && <button onClick={() => void loadPrivate()} disabled={loading}>Show private registration details</button>}
       {privateDetails && <dl className="ecc-definition"><div><dt>Phone</dt><dd>{privateDetails.phone ?? 'Unrecorded'}</dd></div>
         <div><dt>Email</dt><dd>{privateDetails.email ?? 'Unrecorded'}</dd></div>
-        <div><dt>Accessibility notes</dt><dd>{privateDetails.accessibility ?? 'Unrecorded'}</dd></div></dl>}
+        <div><dt>Accessibility notes</dt><dd>{privateDetails.accessibility ?? 'Unrecorded'}</dd></div>
+        {data.event.id === 'staff-day-2027-01-08' && Object.entries({'Sex': privateDetails.sex, 'Attendee': privateDetails.attendee_type, 'Games availability': privateDetails.games_availability, 'Mixed team': privateDetails.mixed_team}).map(([key,value]) => <div key={key}><dt>{key}</dt><dd>{value || 'Unrecorded'}</dd></div>)}</dl>}
       {privateError && <p role="alert">{privateError}</p>}
     </>}
   </div>;
