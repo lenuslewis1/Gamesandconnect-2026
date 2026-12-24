@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useAdminAlerts } from "@/hooks/useAdminAlerts";
 import { cn } from "@/lib/utils";
+import { controlPath } from "../../../event-control/model";
 
 const groups = [
     { title: "Overview", items: [
@@ -11,6 +12,7 @@ const groups = [
         { title: "Events", href: "/admin/events", icon: CalendarDays },
         { title: "Game Day Manager", href: "/admin/game-day", icon: Trophy },
         { title: "Live Quiz", href: "/admin/live-quiz", icon: Trophy },
+        { title: "Event Control Centre", href: controlPath, icon: CalendarDays },
     ]},
     { title: "People & bookings", items: [
         { title: "Event Registrations", href: "/admin/registrations", icon: CalendarCheck },

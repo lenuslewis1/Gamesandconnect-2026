@@ -6,6 +6,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGalleryImages } from "@/hooks/useSupabaseData";
 import { DbGalleryImage } from "@/lib/supabase";
 import { Dialog, DialogContent, DialogTrigger, DialogTitle } from "@/components/ui/dialog";
+import { rootsKeyGallery } from "@/data/rootsKeyGallery";
 import { beachGallery } from "@/data/beachGallery";
 import { savannahGallery } from "@/data/savannahGallery";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { Camera, ArrowRight } from "lucide-react";
 
 const categoryLabels: Record<string, string> = {
     all: "All Moments",
+    "roots-key": "Roots & Key",
     "beach-hangout": "Beach Hangout",
     games: "Game Days",
     travel: "Travel",
@@ -27,7 +29,7 @@ const categoryLabels: Record<string, string> = {
 
 const Gallery = () => {
     const { data: savedImages = [], isLoading: loadingSaved } = useGalleryImages();
-    const images = [...savannahGallery, ...beachGallery, ...savedImages];
+    const images = [...rootsKeyGallery, ...savannahGallery, ...beachGallery, ...savedImages];
     const isLoading = loadingSaved && images.length === 0;
     const [params, setParams] = useSearchParams();
     const activeCategory = params.get('category') || 'all';
@@ -65,7 +67,7 @@ const Gallery = () => {
                             onValueChange={setActiveCategory}
                             className="w-full max-w-3xl"
                         >
-                            <TabsList className="w-full justify-center bg-transparent border-b border-border p-0 h-auto rounded-none gap-4 md:gap-8 overflow-x-auto no-scrollbar">
+                            <TabsList className="w-full justify-start bg-transparent border-b border-border p-0 h-auto rounded-none gap-4 md:gap-8 overflow-x-auto no-scrollbar">
                                 {Object.entries(categoryLabels).map(([key, label]) => (
                                     <TabsTrigger
                                         key={key}

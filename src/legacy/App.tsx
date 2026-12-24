@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
+import { controlPath, displayPath } from "../event-control/model";
 import { App as Index } from "../App";
 const About = lazy(() => import("./pages/About"));
 const GameDay = lazy(() => import("./pages/GameDay"));
@@ -16,7 +17,11 @@ const CorporateTeamBonding = lazy(() => import("./pages/CorporateTeamBonding"));
 const HireUs = lazy(() => import("./pages/HireUs"));
 const Packages = lazy(() => import("./pages/Packages"));
 const Contact = lazy(() => import("./pages/Contact"));
+const StaffDayRegistration = lazy(() => import('./pages/StaffDayRegistration'));
 const RootsRegistration = lazy(() => import("./pages/RootsRegistration"));
+const EventControl = lazy(() => import("../event-control/EventControl"));
+const EventAudienceDisplay = lazy(() => import("../event-control/AudienceDisplay"));
+const EventSeatingDisplay = lazy(() => import("../event-control/SeatingDisplay"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Auth = lazy(() => import("./pages/Auth"));
 const Teams = lazy(() => import("./pages/Teams"));
@@ -86,8 +91,12 @@ const App = () => (
               <Route path="/events/:id" element={<EventDetail />} />
               <Route path="/events/:id/book" element={<EventDetail bookingRedirect />} />
               <Route path="/contact" element={<Contact />} />
+              <Route path='/robert-and-sons' element={<StaffDayRegistration />} />
               <Route path="/key&roots" element={<RootsRegistration />} />
               <Route path="/roots" element={<LegacyRedirect to="/key&roots" />} />
+              <Route path={`${controlPath}/:eventKey?/:view?`} element={<EventControl />} />
+              <Route path={`${displayPath}/:eventKey`} element={<EventAudienceDisplay />} />
+              <Route path={`${displayPath}/:eventKey/seating`} element={<EventSeatingDisplay />} />
               <Route path="/corporate-team-bonding" element={<LegacyRedirect to="/hire-us/corporate" />} />
               <Route path="/hire-us" element={<HireUs />} />
               <Route path="/hire-us/corporate" element={<CorporateTeamBonding />} />

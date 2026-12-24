@@ -1,0 +1,48 @@
+import { useEffect, useRef, useState } from 'react';
+import { ChantsWheel, nextWheelRotation } from './ChantsWheel';
+import { useGameStage } from './GameProjection';
+import { type Team } from './model';
+import { TeamName } from './ui';
+
+export function TeamWheelDraw({ teams, eligible, title, label, first, disabled = false, spinningTitle = 'Drawing a team', onDraw }: {
+  teams: Team[]; eligible: number[]; title: string; label: string; first?: Team; disabled?: boolean;
+  spinningTitle?: string; onDraw: (team: number) => void;
+}) {
+  const [rotation, setRotation] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+  const timer = useRef<number | null>(null);
+  const available = teams.filter(team => eligible.includes(team.number));
+
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+  },[]);
+
+  useGameStage('draw',{
+    heading:spinning ? spinningTitle : title,
+    detail:first ? `First team · ${first.name}` : undefined,
+    ...(available.length ? {wheel:{rotation,eligible:available.map(team => team.number)}} : {}),
+  });
+
+  function spin() {
+    if (disabled || timer.current !== null || !available.length) return;
+    const index = Math.floor(Math.random()*available.length);
+    const drawn = available[index];
+    setRotation(current => nextWheelRotation(current,index,available.length));
+    setSpinning(true);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      setSpinning(false);
+      setRotation(0);
+      onDraw(drawn.number);
+    },window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 100 : 3000);
+  }
+
+  return <div className="ecc-chants-stage"><section aria-label={title}>
+    <h3>{title}</h3>
+    {first && <p role="status">First team · <TeamName team={first} /></p>}
+    {available.length > 0 && <>
+      <ChantsWheel rotation={rotation} teams={available} />
+      <button type="button" className="ecc-primary" disabled={spinning || disabled} onClick={spin}>{spinning ? 'Spinning…' : label}</button>
+    </>}
+  </section></div>;
+}
